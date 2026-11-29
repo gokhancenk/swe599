@@ -8,6 +8,7 @@ from typing import Sequence
 
 from swe599_avatar.ingestion import ingest_manifest
 from swe599_avatar.manifest import find_unpaired_speakers, load_manifest, summarize_manifest
+from swe599_avatar.preprocessing import preprocess_manifest
 
 
 def cmd_manifest_stats(manifest_path: Path) -> int:
@@ -57,6 +58,30 @@ def cmd_ingest(
     return 0 if not report.failed else 1
 
 
+def cmd_preprocess(
+    manifest_path: Path,
+    data_dir: Path,
+    clips: str | None,
+    overwrite: bool,
+) -> int:
+    clip_ids = clips.split(",") if clips else None
+    report = preprocess_manifest(
+        manifest_path=manifest_path,
+        data_dir=data_dir,
+        clip_ids=clip_ids,
+        overwrite=overwrite,
+    )
+    rate = report.mtcnn_hits / max(1, report.mtcnn_total)
+    print(
+        f"Preprocessing finished: processed={report.processed}, skipped={report.skipped}, "
+        f"mtcnn_capture={report.mtcnn_hits}/{report.mtcnn_total} ({rate:.1%}), "
+        f"failed={len(report.failed)}"
+    )
+    for err in report.failed:
+        print(f"  ERROR: {err}")
+    return 0 if not report.failed else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="swe599",
@@ -73,6 +98,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_ingest.add_argument("--clips", type=str, default=None, help="Comma-separated clip_ids")
     p_ingest.add_argument("--overwrite", action="store_true", help="Re-download and re-trim clips")
     p_ingest.add_argument("--dry-run", action="store_true", help="Plan actions without executing")
+
+    p_pre = sub.add_parser("preprocess", help="Run MTCNN dual-stream face cropping & NPZ cache")
+    p_pre.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
+    p_pre.add_argument("--data-dir", type=Path, required=True)
+    p_pre.add_argument("--clips", type=str, default=None, help="Comma-separated clip_ids")
+    p_pre.add_argument("--overwrite", action="store_true", help="Re-extract cached NPZ crops")
     return parser
 
 
@@ -87,6 +118,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             clips=args.clips,
             overwrite=args.overwrite,
             dry_run=args.dry_run,
+        )
+    if args.command == "preprocess":
+        return cmd_preprocess(
+            manifest_path=args.manifest,
+            data_dir=args.data_dir,
+            clips=args.clips,
+            overwrite=args.overwrite,
         )
     return 1
 
