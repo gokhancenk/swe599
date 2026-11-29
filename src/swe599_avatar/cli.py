@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 from typing import Sequence
 
+from swe599_avatar.evaluation import evaluate_manifest
 from swe599_avatar.ingestion import ingest_manifest
 from swe599_avatar.manifest import find_unpaired_speakers, load_manifest, summarize_manifest
 from swe599_avatar.preprocessing import preprocess_manifest
@@ -82,6 +83,20 @@ def cmd_preprocess(
     return 0 if not report.failed else 1
 
 
+def cmd_evaluate(
+    manifest_path: Path, data_dir: Path, models: str, output_dir: Path | None, clips: str | None
+) -> int:
+    summary, _ = evaluate_manifest(
+        manifest_path=manifest_path,
+        data_dir=data_dir,
+        model_keys=[m for m in models.split(",") if m.strip()],
+        output_dir=output_dir,
+        clip_ids=clips.split(",") if clips else None,
+    )
+    print(summary.to_string(index=False))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="swe599",
@@ -104,6 +119,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_pre.add_argument("--data-dir", type=Path, required=True)
     p_pre.add_argument("--clips", type=str, default=None, help="Comma-separated clip_ids")
     p_pre.add_argument("--overwrite", action="store_true", help="Re-extract cached NPZ crops")
+
+    p_eval = sub.add_parser("evaluate", help="Run Legacy and 2025 SOTA detectors on cached crops")
+    p_eval.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
+    p_eval.add_argument("--data-dir", type=Path, required=True)
+    p_eval.add_argument("--models", type=str, default="sota2025", help="Keys/groups (sota2025,all)")
+    p_eval.add_argument("--output-dir", type=Path, default=None)
+    p_eval.add_argument("--clips", type=str, default=None, help="Comma-separated clip_ids")
     return parser
 
 
@@ -126,6 +148,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             clips=args.clips,
             overwrite=args.overwrite,
         )
+    if args.command == "evaluate":
+        return cmd_evaluate(args.manifest, args.data_dir, args.models, args.output_dir, args.clips)
     return 1
 
 
