@@ -6,6 +6,7 @@ import argparse
 from pathlib import Path
 from typing import Sequence
 
+from swe599_avatar.ingestion import ingest_manifest
 from swe599_avatar.manifest import find_unpaired_speakers, load_manifest, summarize_manifest
 
 
@@ -30,6 +31,32 @@ def cmd_manifest_stats(manifest_path: Path) -> int:
     return 0
 
 
+def cmd_ingest(
+    manifest_path: Path,
+    data_dir: Path,
+    clips: str | None,
+    overwrite: bool,
+    dry_run: bool,
+) -> int:
+    clip_ids = clips.split(",") if clips else None
+    report = ingest_manifest(
+        manifest_path=manifest_path,
+        data_dir=data_dir,
+        clip_ids=clip_ids,
+        overwrite=overwrite,
+        dry_run=dry_run,
+    )
+    prefix = "[DRY-RUN] " if dry_run else ""
+    print(
+        f"{prefix}Ingestion finished: downloaded={report.downloaded}, "
+        f"trimmed={report.trimmed}, skipped_raw={report.skipped_raw}, "
+        f"skipped_clips={report.skipped_clips}, failed={len(report.failed)}"
+    )
+    for err in report.failed:
+        print(f"  ERROR: {err}")
+    return 0 if not report.failed else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="swe599",
@@ -39,6 +66,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_stats = sub.add_parser("manifest-stats", help="Validate manifest and print dataset stats")
     p_stats.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
+
+    p_ingest = sub.add_parser("ingest", help="Download YouTube sources and trim/crop MP4 clips")
+    p_ingest.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
+    p_ingest.add_argument("--data-dir", type=Path, required=True)
+    p_ingest.add_argument("--clips", type=str, default=None, help="Comma-separated clip_ids")
+    p_ingest.add_argument("--overwrite", action="store_true", help="Re-download and re-trim clips")
+    p_ingest.add_argument("--dry-run", action="store_true", help="Plan actions without executing")
     return parser
 
 
@@ -46,6 +80,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "manifest-stats":
         return cmd_manifest_stats(args.manifest)
+    if args.command == "ingest":
+        return cmd_ingest(
+            manifest_path=args.manifest,
+            data_dir=args.data_dir,
+            clips=args.clips,
+            overwrite=args.overwrite,
+            dry_run=args.dry_run,
+        )
     return 1
 
 
