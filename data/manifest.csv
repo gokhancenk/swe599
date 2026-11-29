@@ -1,0 +1,21 @@
+clip_id,speaker_id,speaker_name,label,generator,roi_crop,start_sec,end_sec,youtube_url,phase,notes
+v01,S01,Ozan Sihay,fake,HeyGen Avatar V,full,0,15,https://www.youtube.com/shorts/Fgah52tmGaI,pilot_v2,clean
+v02,S01,Ozan Sihay,real,Authentic,full,0,11,https://www.youtube.com/shorts/AcB8-cR0srg,pilot_v2,clean
+v03,S02,Alper Cetin,fake,HeyGen Avatar V,full,0,22,https://www.youtube.com/shorts/_DrgbKnKtf8,pilot_v2,clean
+v04_a,S02,Alper Cetin,real,Authentic,full,0,12,https://www.youtube.com/shorts/H2y3dVaGKsg,pilot_v2,has_overlay_logo_subtitles
+v04_b,S02,Alper Cetin,real,Authentic,full,12,24,https://www.youtube.com/shorts/H2y3dVaGKsg,pilot_v2,has_overlay_logo_subtitles
+v05,S03,Bryan,fake,HeyGen Avatar V,full,1,9,https://www.youtube.com/shorts/Ifau8bx7tiA,pilot_v2,clean
+v06,S03,Bryan,real,Authentic,bottom,36,46,https://www.youtube.com/shorts/t4oj0nHn1jg,pilot_v2,clean
+v07,S04,Demo A,fake,HeyGen Avatar V,full,155,175,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v08,S04,Demo A,fake,VEED AI,full,444,462,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v09_a,S04,Demo A,real,Authentic,full,637,648,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v09_b,S04,Demo A,real,Authentic,full,648,660,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v10,S04,Demo A,fake,Synthesia,full,265,280,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v11,S04,Demo A,fake,Creatify Aurora 2,full,339,360,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v12,S04,Demo A,fake,Seedance 2.5,full,538,555,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v13,S05,Demo B,fake,Synthesia,full,0,6,https://www.youtube.com/watch?v=2jSseP6_DJI,pilot_v2,clean
+v14,S05,Demo B,real,Authentic,full,17,24,https://www.youtube.com/watch?v=2jSseP6_DJI,pilot_v2,clean
+v15,S06,Demo C,real,Authentic,left,14,20,https://www.youtube.com/watch?v=XQbhuYlYSsg,pilot_v2,clean
+v16,S06,Demo C,fake,VEED AI,right,14,20,https://www.youtube.com/watch?v=XQbhuYlYSsg,pilot_v2,clean
+v17,S07,Dan Krieft,real,Authentic,full,63,70,https://www.youtube.com/watch?v=xUdKBqP81k8,pilot_v2,clean
+v18,S07,Dan Krieft,fake,Higgsfield,full,48,54,https://www.youtube.com/watch?v=xUdKBqP81k8,pilot_v2,clean

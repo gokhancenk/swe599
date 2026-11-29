@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Large media & model weights (stored in Google Drive)
+raw_videos/
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.webm
+*.zip
+*.tar.gz
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.onnx
+
+# Local caches & temporary files
+.DS_Store
+.ipynb_checkpoints/
+*.sqlite3
+*.log
+tmp/
+scratch/
