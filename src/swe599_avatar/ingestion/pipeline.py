@@ -15,12 +15,17 @@ from swe599_avatar.manifest import load_manifest
 
 CommandRunner = Callable[[Sequence[str]], object]
 
+_SCALE_CAP = (
+    "scale='if(gt(iw,ih),min(1280,iw),-2)':'if(gt(iw,ih),-2,min(1280,ih))',"
+    "scale=trunc(iw/2)*2:trunc(ih/2)*2"
+)
+
 _ROI_FILTERS = {
-    "full": None,
-    "left": "crop=iw/2:ih:0:0,scale=trunc(iw/2)*2:trunc(ih/2)*2",
-    "right": "crop=iw/2:ih:iw/2:0,scale=trunc(iw/2)*2:trunc(ih/2)*2",
-    "top": "crop=iw:ih/2:0:0,scale=trunc(iw/2)*2:trunc(ih/2)*2",
-    "bottom": "crop=iw:ih/2:0:ih/2,scale=trunc(iw/2)*2:trunc(ih/2)*2",
+    "full": _SCALE_CAP,
+    "left": f"crop=iw/2:ih:0:0,{_SCALE_CAP}",
+    "right": f"crop=iw/2:ih:iw/2:0,{_SCALE_CAP}",
+    "top": f"crop=iw:ih/2:0:0,{_SCALE_CAP}",
+    "bottom": f"crop=iw:ih/2:0:ih/2,{_SCALE_CAP}",
 }
 
 
@@ -65,7 +70,7 @@ def roi_crop_filter(roi_crop: str) -> Optional[str]:
 
 
 def build_ytdlp_command(url: str, output_path: Path) -> List[str]:
-    """Construct yt-dlp command for downloading an MP4 source video."""
+    """Construct yt-dlp command capped at 1080p H.264/MP4 to avoid slow 4K AV1 decodes."""
     return [
         sys.executable,
         "-m",
@@ -73,7 +78,7 @@ def build_ytdlp_command(url: str, output_path: Path) -> List[str]:
         "--js-runtimes",
         "node",
         "-f",
-        "bv*[ext=mp4]/bv*+ba/b",
+        "bv*[height<=1080][vcodec^=avc1]/bv*[height<=1080][ext=mp4]/bv*[height<=1080]/bv*",
         "--merge-output-format",
         "mp4",
         "-o",
@@ -89,7 +94,8 @@ def build_ffmpeg_trim_command(
     end_sec: float,
     roi_crop: str,
 ) -> List[str]:
-    """Construct FFmpeg command producing a visual-only H.264 MP4 clip."""
+    """Construct fast input-seeking FFmpeg command capped at 1280px visual-only H.264."""
+    duration = max(0.1, float(end_sec) - float(start_sec))
     cmd: List[str] = [
         "ffmpeg",
         "-y",
@@ -97,10 +103,10 @@ def build_ffmpeg_trim_command(
         "error",
         "-ss",
         f"{float(start_sec):.3f}",
-        "-to",
-        f"{float(end_sec):.3f}",
         "-i",
         str(raw_path),
+        "-t",
+        f"{duration:.3f}",
         "-an",
     ]
     vf = roi_crop_filter(roi_crop)
@@ -111,9 +117,9 @@ def build_ffmpeg_trim_command(
             "-c:v",
             "libx264",
             "-preset",
-            "fast",
+            "veryfast",
             "-crf",
-            "18",
+            "20",
             "-pix_fmt",
             "yuv420p",
             str(clip_path),
@@ -169,15 +175,17 @@ def ingest_manifest(
         except Exception as exc:
             report.failed.append(f"download:{vid}:{exc}")
 
-    for row in df.itertuples(index=False):
+    total_clips = len(df)
+    for idx, row in enumerate(df.itertuples(index=False), start=1):
         clip_path = clips_dir / str(row.label) / f"{row.clip_id}.mp4"
         if clip_path.exists() and not overwrite:
             report.skipped_clips += 1
             continue
         raw_path = raw_paths[str(row.youtube_url)]
+        tmp_clip = clip_path.with_suffix(".tmp.mp4")
         cmd = build_ffmpeg_trim_command(
             raw_path=raw_path,
-            clip_path=clip_path,
+            clip_path=tmp_clip,
             start_sec=float(row.start_sec),
             end_sec=float(row.end_sec),
             roi_crop=str(row.roi_crop),
@@ -188,10 +196,17 @@ def ingest_manifest(
         if not raw_path.exists():
             report.failed.append(f"trim:{row.clip_id}:missing raw source {raw_path.name}")
             continue
+        print(
+            f"[{idx}/{total_clips}] Trimming {row.clip_id} "
+            f"({row.start_sec}s->{row.end_sec}s, roi={row.roi_crop})...",
+            flush=True,
+        )
         try:
             exec_cmd(cmd)
+            tmp_clip.replace(clip_path)
             report.trimmed += 1
         except Exception as exc:
+            tmp_clip.unlink(missing_ok=True)
             report.failed.append(f"trim:{row.clip_id}:{exc}")
 
     return report

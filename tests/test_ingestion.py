@@ -33,7 +33,7 @@ def test_extract_video_id_variants():
 
 
 def test_roi_crop_filter_and_ffmpeg_cmd(tmp_path: Path):
-    assert roi_crop_filter("full") is None
+    assert "min(1280" in (roi_crop_filter("full") or "")
     assert "crop=iw/2:ih:iw/2:0" in (roi_crop_filter("right") or "")
     with pytest.raises(ValueError, match="Unsupported roi_crop"):
         roi_crop_filter("diagonal")
@@ -45,9 +45,8 @@ def test_roi_crop_filter_and_ffmpeg_cmd(tmp_path: Path):
         end_sec=9.0,
         roi_crop="bottom",
     )
-    assert "-an" in cmd
-    assert "-vf" in cmd
-    assert "crop=iw:ih/2:0:ih/2" in cmd[cmd.index("-vf") + 1]
+    assert "-an" in cmd and "-t" in cmd and cmd[cmd.index("-t") + 1] == "7.500"
+    assert "-vf" in cmd and "crop=iw:ih/2:0:ih/2" in cmd[cmd.index("-vf") + 1]
 
 
 def test_ingest_manifest_deduplicates_and_is_idempotent(tmp_path: Path):
