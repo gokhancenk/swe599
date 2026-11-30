@@ -136,7 +136,7 @@ def make_classifier(kind: str = "logreg", random_state: int = 42):
     if k == "mlp":
         clf = MLPClassifier(
             hidden_layer_sizes=(32, 16), alpha=1.0, solver="lbfgs",
-            max_iter=500, random_state=random_state,
+            max_iter=2000, random_state=random_state,
         )
         return Pipeline([("scaler", StandardScaler()), ("clf", clf)])
     if k == "rf":
