@@ -17,13 +17,14 @@ from sklearn.metrics import (
     roc_curve,
 )
 
-from swe599_avatar.detectors import BaseDetector, D3Detector, ReStraVDetector
+from swe599_avatar.detectors import BaseDetector, D3Detector, EffortDetector, ReStraVDetector
 from swe599_avatar.detectors.legacy_hf import LEGACY_SPECS, LegacyHFDetector
 from swe599_avatar.manifest import load_manifest
 from swe599_avatar.preprocessing.face_crop import ClipCrops, load_clip_cache
 
 MODEL_GROUPS: Dict[str, List[str]] = {
     "sota2025": ["d3", "restrav"],
+    "sota2025_all": ["d3", "restrav", "effort"],
     "legacy": list(LEGACY_SPECS.keys()),
     "all": ["d3", "restrav", *LEGACY_SPECS.keys()],
 }
@@ -51,6 +52,12 @@ def create_detector(key: str) -> BaseDetector:
         return D3Detector(polarity="avatar")
     if k == "restrav":
         return ReStraVDetector()
+    if k in {"effort", "effort_ffpp"}:
+        return EffortDetector(variant="ffpp")
+    if k == "effort_genimage":
+        return EffortDetector(variant="genimage")
+    if k == "effort_chameleon":
+        return EffortDetector(variant="chameleon")
     if k in LEGACY_SPECS:
         return LegacyHFDetector(LEGACY_SPECS[k])
     raise ValueError(f"Unknown detector key: {key}")
