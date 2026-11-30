@@ -72,8 +72,13 @@ class D3Detector(BaseDetector):
         backbone_id: str = "openai/clip-vit-base-patch16",
         device: Optional[str] = None,
         encoder_fn: Optional[EncoderFn] = None,
+        polarity: str = "t2v",
     ):
+        if polarity not in {"t2v", "avatar"}:
+            raise ValueError(f"Unsupported D3 polarity '{polarity}'; expected 't2v' or 'avatar'")
         self.backbone_id = backbone_id
+        self.polarity = polarity
+        self.name = "D3_ICCV25" if polarity == "t2v" else "D3_Avatar_ICCV25"
         self._device = device
         self._encoder_fn = encoder_fn
         self._model = None
@@ -110,10 +115,15 @@ class D3Detector(BaseDetector):
         feats = compute_d3_features(embeddings)
         latency = time.perf_counter() - t0
 
-        # Lower second-order volatility indicates overly smoothed AI-generated motion.
         volatility = feats["volatility"]
-        raw_score = -volatility
-        fake_prob = float(1.0 / (1.0 + volatility))
+        if self.polarity == "avatar":
+            # Talking-head avatar hypothesis: elevated latent jitter => more likely AI.
+            raw_score = volatility
+            fake_prob = float(volatility / (1.0 + volatility))
+        else:
+            # Original ICCV'25 T2V assumption: overly smoothed motion => more likely AI.
+            raw_score = -volatility
+            fake_prob = float(1.0 / (1.0 + volatility))
         return DetectorResult(
             model_name=self.name,
             family=self.family,

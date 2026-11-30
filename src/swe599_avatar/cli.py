@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Sequence
 
 from swe599_avatar.evaluation import evaluate_manifest
+from swe599_avatar.fusion import run_fusion_benchmark
 from swe599_avatar.ingestion import ingest_manifest
 from swe599_avatar.manifest import find_unpaired_speakers, load_manifest, summarize_manifest
 from swe599_avatar.preprocessing import preprocess_manifest
@@ -97,6 +98,20 @@ def cmd_evaluate(
     return 0
 
 
+def cmd_fuse(args: argparse.Namespace) -> int:
+    summary, _ = run_fusion_benchmark(
+        manifest_path=args.manifest,
+        data_dir=args.data_dir,
+        features_json=args.features_json,
+        output_dir=args.output_dir,
+        n_splits=args.n_splits,
+        classifier=args.classifier,
+        include_fft=not args.no_fft,
+    )
+    print(summary.to_string(index=False))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="swe599",
@@ -126,6 +141,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--models", type=str, default="sota2025", help="Keys/groups (sota2025,all)")
     p_eval.add_argument("--output-dir", type=Path, default=None)
     p_eval.add_argument("--clips", type=str, default=None, help="Comma-separated clip_ids")
+
+    p_fuse = sub.add_parser("fuse", help="Run speaker-disjoint GroupKFold Avatar Forensics Fusion")
+    p_fuse.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
+    p_fuse.add_argument("--data-dir", type=Path, required=True)
+    p_fuse.add_argument("--features-json", type=Path, default=None)
+    p_fuse.add_argument("--output-dir", type=Path, default=None)
+    p_fuse.add_argument("--n-splits", type=int, default=5)
+    p_fuse.add_argument("--classifier", type=str, default="logreg", choices=("logreg", "mlp", "rf"))
+    p_fuse.add_argument("--no-fft", action="store_true", help="Skip optional NPZ FFT cues")
     return parser
 
 
@@ -150,6 +174,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     if args.command == "evaluate":
         return cmd_evaluate(args.manifest, args.data_dir, args.models, args.output_dir, args.clips)
+    if args.command == "fuse":
+        return cmd_fuse(args)
     return 1
 
 

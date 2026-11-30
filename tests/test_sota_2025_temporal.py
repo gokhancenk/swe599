@@ -31,6 +31,15 @@ def test_d3_distinguishes_overly_smooth_from_volatile_trajectories():
     assert det_smooth.fake_prob > det_vol.fake_prob
     assert det_smooth.family == "2025_SOTA"
 
+    # Avatar polarity inverts scoring: higher latent jitter => higher fake score
+    dummy = np.zeros((16, 8, 8, 3))
+    av_s = D3Detector(encoder_fn=lambda _: smooth, polarity="avatar").predict_clip(dummy)
+    av_v = D3Detector(encoder_fn=lambda _: volatile, polarity="avatar").predict_clip(dummy)
+    assert av_v.raw_score > av_s.raw_score and av_v.fake_prob > av_s.fake_prob
+    assert av_v.model_name == "D3_Avatar_ICCV25"
+    with pytest.raises(ValueError):
+        D3Detector(polarity="invalid")
+
 
 def test_restrav_straight_vs_zigzag_curvature_and_21d_descriptor():
     # Perfectly straight latent trajectory => 0 deg turning angles, straightness ~ 1.0
