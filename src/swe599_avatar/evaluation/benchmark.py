@@ -46,7 +46,9 @@ def create_detector(key: str) -> BaseDetector:
     """Instantiate a registered detector by short key."""
     k = key.strip().lower()
     if k == "d3":
-        return D3Detector()
+        return D3Detector(polarity="t2v")
+    if k == "d3_avatar":
+        return D3Detector(polarity="avatar")
     if k == "restrav":
         return ReStraVDetector()
     if k in LEGACY_SPECS:
