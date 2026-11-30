@@ -166,7 +166,8 @@ def _build_effort_net(backbone_id: str, svd_rank: int):
     class EffortNet(nn.Module):
         def __init__(self):
             super().__init__()
-            clip_vision = CLIPVisionModel.from_pretrained(backbone_id).vision_model
+            loaded = CLIPVisionModel.from_pretrained(backbone_id)
+            clip_vision = getattr(loaded, "vision_model", loaded)
             _patch_self_attn(clip_vision, svd_rank)
             self.backbone = clip_vision
             self.head = nn.Linear(clip_vision.config.hidden_size, 2)
