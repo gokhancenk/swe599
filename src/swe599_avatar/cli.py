@@ -6,7 +6,11 @@ import argparse
 from pathlib import Path
 from typing import Sequence
 
-from swe599_avatar.evaluation import evaluate_manifest, evaluate_robustness
+from swe599_avatar.evaluation import (
+    evaluate_manifest,
+    evaluate_robustness,
+    generate_all_plots,
+)
 from swe599_avatar.fusion import run_fusion_benchmark
 from swe599_avatar.ingestion import ingest_manifest
 from swe599_avatar.manifest import find_unpaired_speakers, load_manifest, summarize_manifest
@@ -125,6 +129,13 @@ def cmd_robustness(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_plot(args: argparse.Namespace) -> int:
+    saved = generate_all_plots(results_dir=args.results_dir, output_dir=args.output_dir)
+    for p in saved:
+        print(f"Saved: {p}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="swe599",
@@ -173,6 +184,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_rob.add_argument("--output-dir", type=Path, default=None)
     p_rob.add_argument("--clips", type=str, default=None)
+
+    p_plot = sub.add_parser("plot", help="Generate 300 DPI publication figures from outputs")
+    p_plot.add_argument("--results-dir", type=Path, required=True)
+    p_plot.add_argument("--output-dir", type=Path, default=None)
     return parser
 
 
@@ -201,6 +216,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_fuse(args)
     if args.command == "robustness":
         return cmd_robustness(args)
+    if args.command == "plot":
+        return cmd_plot(args)
     return 1
 
 
