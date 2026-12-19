@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 from typing import Sequence
 
-from swe599_avatar.evaluation import evaluate_manifest
+from swe599_avatar.evaluation import evaluate_manifest, evaluate_robustness
 from swe599_avatar.fusion import run_fusion_benchmark
 from swe599_avatar.ingestion import ingest_manifest
 from swe599_avatar.manifest import find_unpaired_speakers, load_manifest, summarize_manifest
@@ -112,6 +112,19 @@ def cmd_fuse(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_robustness(args: argparse.Namespace) -> int:
+    summary = evaluate_robustness(
+        manifest_path=args.manifest,
+        data_dir=args.data_dir,
+        model_keys=[m for m in args.models.split(",") if m.strip()],
+        perturbations=[p.strip() for p in args.perturbations.split(",") if p.strip()],
+        output_dir=args.output_dir,
+        clip_ids=args.clips.split(",") if args.clips else None,
+    )
+    print(summary.to_string(index=False))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="swe599",
@@ -150,6 +163,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_fuse.add_argument("--n-splits", type=int, default=5)
     p_fuse.add_argument("--classifier", type=str, default="logreg", choices=("logreg", "mlp", "rf"))
     p_fuse.add_argument("--no-fft", action="store_true", help="Skip optional NPZ FFT cues")
+
+    p_rob = sub.add_parser("robustness", help="Run H.264 CRF and downscale robustness suite")
+    p_rob.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
+    p_rob.add_argument("--data-dir", type=Path, required=True)
+    p_rob.add_argument("--models", type=str, default="d3_avatar,restrav,effort")
+    p_rob.add_argument(
+        "--perturbations", type=str, default="clean,crf23,crf32,crf40,downscale_2x,downscale_3x"
+    )
+    p_rob.add_argument("--output-dir", type=Path, default=None)
+    p_rob.add_argument("--clips", type=str, default=None)
     return parser
 
 
@@ -176,6 +199,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_evaluate(args.manifest, args.data_dir, args.models, args.output_dir, args.clips)
     if args.command == "fuse":
         return cmd_fuse(args)
+    if args.command == "robustness":
+        return cmd_robustness(args)
     return 1
 
 
