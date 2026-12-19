@@ -6,10 +6,11 @@ import argparse
 from pathlib import Path
 from typing import Sequence
 
-from swe599_avatar.evaluation import evaluate_manifest
+from swe599_avatar.evaluation import evaluate_manifest, generate_all_plots
 from swe599_avatar.fusion import run_fusion_benchmark
 from swe599_avatar.ingestion import ingest_manifest
 from swe599_avatar.manifest import find_unpaired_speakers, load_manifest, summarize_manifest
+from swe599_avatar.pipeline import DEFAULT_CLASSIFIERS, DEFAULT_EVAL_MODELS, run_full_pipeline
 from swe599_avatar.preprocessing import preprocess_manifest
 
 
@@ -112,6 +113,31 @@ def cmd_fuse(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_plot(args: argparse.Namespace) -> int:
+    for p in generate_all_plots(results_dir=args.results_dir, output_dir=args.output_dir):
+        print(f"Saved: {p}")
+    return 0
+
+
+def cmd_run_all(args: argparse.Namespace) -> int:
+    res = run_full_pipeline(
+        manifest_path=args.manifest,
+        data_dir=args.data_dir,
+        output_dir=args.output_dir,
+        models=[m.strip() for m in args.models.split(",") if m.strip()],
+        classifiers=[c.strip() for c in args.classifiers.split(",") if c.strip()],
+        n_splits=args.n_splits,
+        include_fft=not args.no_fft,
+        skip_ingest=args.skip_ingest,
+        skip_preprocess=args.skip_preprocess,
+        skip_evaluate=args.skip_evaluate,
+        skip_fuse=args.skip_fuse,
+        skip_plot=args.skip_plot,
+    )
+    print(f"Pipeline completed stages: {', '.join(res['executed'])} -> {res['output_dir']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="swe599",
@@ -150,6 +176,24 @@ def build_parser() -> argparse.ArgumentParser:
     p_fuse.add_argument("--n-splits", type=int, default=5)
     p_fuse.add_argument("--classifier", type=str, default="logreg", choices=("logreg", "mlp", "rf"))
     p_fuse.add_argument("--no-fft", action="store_true", help="Skip optional NPZ FFT cues")
+
+    p_plot = sub.add_parser("plot", help="Generate 4 core 300 DPI figures from outputs")
+    p_plot.add_argument("--results-dir", type=Path, required=True)
+    p_plot.add_argument("--output-dir", type=Path, default=None)
+
+    p_all = sub.add_parser("run-all", help="Run idempotent end-to-end benchmark & plotting")
+    p_all.add_argument("--manifest", type=Path, default=Path("data/manifest.csv"))
+    p_all.add_argument("--data-dir", type=Path, required=True)
+    p_all.add_argument("--output-dir", type=Path, default=None)
+    p_all.add_argument("--models", type=str, default=",".join(DEFAULT_EVAL_MODELS) + ",legacy")
+    p_all.add_argument("--classifiers", type=str, default=",".join(DEFAULT_CLASSIFIERS))
+    p_all.add_argument("--n-splits", type=int, default=5)
+    p_all.add_argument("--no-fft", action="store_true")
+    p_all.add_argument("--skip-ingest", action="store_true")
+    p_all.add_argument("--skip-preprocess", action="store_true")
+    p_all.add_argument("--skip-evaluate", action="store_true")
+    p_all.add_argument("--skip-fuse", action="store_true")
+    p_all.add_argument("--skip-plot", action="store_true")
     return parser
 
 
@@ -176,6 +220,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return cmd_evaluate(args.manifest, args.data_dir, args.models, args.output_dir, args.clips)
     if args.command == "fuse":
         return cmd_fuse(args)
+    if args.command == "plot":
+        return cmd_plot(args)
+    if args.command == "run-all":
+        return cmd_run_all(args)
     return 1
 
 
