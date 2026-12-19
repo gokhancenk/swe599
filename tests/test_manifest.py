@@ -11,14 +11,14 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 PILOT_MANIFEST = REPO_ROOT / "data" / "manifest.csv"
 
 
-def test_pilot_manifest_loads_and_is_balanced():
+def test_manifest_loads_and_is_balanced():
     df = load_manifest(PILOT_MANIFEST)
     stats = summarize_manifest(df)
-    assert stats.total_clips == 20
-    assert stats.fake_clips == 11
-    assert stats.real_clips == 9
-    assert stats.unique_speakers == 7
-    assert stats.paired_speakers == 7
+    assert stats.total_clips == 84
+    assert stats.fake_clips == 44
+    assert stats.real_clips == 40
+    assert stats.unique_speakers == 31
+    assert stats.paired_speakers == 31
     assert find_unpaired_speakers(df) == []
 
 
@@ -49,5 +49,5 @@ def test_cli_manifest_stats_runs(capsys):
     code = main(["manifest-stats", "--manifest", str(PILOT_MANIFEST)])
     assert code == 0
     out = capsys.readouterr().out
-    assert "Clips: 20 total" in out
-    assert "Speakers: 7 unique" in out
+    assert "Clips: 84 total" in out
+    assert "Speakers: 31 unique" in out
