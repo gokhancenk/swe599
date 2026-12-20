@@ -10,6 +10,8 @@ import argparse
 import json
 import random
 import subprocess
+import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -26,9 +28,12 @@ DEFAULT_PAIRS_JSON = REPO_ROOT / "app" / "demo_pairs.json"
 DEFAULT_RESULTS_DIR = REPO_ROOT / "results" / "v4_roi_results"
 PREVIEW_DIR = REPO_ROOT / "results" / "v3_final_results"
 RF_KEY = "Fusion_SpatioTemporal_7D_CV_rf_Prob"
+RF2_KEY = "Fusion_SpatioTemporal_2D_CV_rf_Prob"
+LR2_KEY = "Fusion_SpatioTemporal_2D_CV_logreg_Prob"
 DEFAULT_DATA_DIR = Path.home() / "Documents" / "swe599_data"
 
 DISPLAY_MODELS: List[Tuple[str, str, str]] = [
+    ("Fusion_SpatioTemporal_2D_CV_rf_Prob", "Fusion · 2D RF", "2025 Fusion"),
     ("Fusion_SpatioTemporal_7D_CV_rf_Prob", "Fusion · 7D RF", "2025 Fusion"),
     ("Fusion_SpatioTemporal_2D_CV_logreg_Prob", "Fusion · 2D LR", "2025 Fusion"),
     ("D3_Avatar_ICCV25_Prob", "D3 Avatar Polarity (ICCV'25)", "2025 Temporal"),
@@ -37,6 +42,8 @@ DISPLAY_MODELS: List[Tuple[str, str, str]] = [
     ("VideoMAE_B_Prob", "VideoMAE-Base (Legacy 2024)", "Legacy 2024"),
     ("SigLIP2_2D_Prob", "SigLIP2 2D (Legacy 2024)", "Legacy 2024"),
 ]
+
+_WARM_DETECTORS: Dict[str, Any] = {}
 
 
 @dataclass(frozen=True)
@@ -158,12 +165,10 @@ def evaluate_challenge_guess(
     clip = bank[clip_id]
     truth = "Real Human (Authentic)" if clip.label == "real" else f"AI Avatar ({clip.generator})"
     banner = "✅ **You got it right!**" if guess == clip.label else f"❌ **It was {truth}.**"
-    verdict = fusion_verdict(clip.scores)
     vol = clip.d3_diag.get("volatility")
     md = (
         f"### {banner}\n"
-        f"- **Ground Truth:** {truth} · Speaker: **{clip.speaker_name}** (`{clip.clip_id}`)\n"
-        f"- **7D RF (held-out speaker):** {verdict}"
+        f"- **Ground Truth:** {truth} · Speaker: **{clip.speaker_name}** (`{clip.clip_id}`)"
     )
     if vol is not None:
         md += f"\n- **D3 Volatility:** `{vol:.3f}`"
@@ -223,8 +228,8 @@ def fusion_verdict(scores):
     return f"**{call}** (score {score:.3f})"
 
 
-def predict_fusion(results_dir, diagnostics, effort, preset_id=None):
-    """Fit on all training clips for uploads, excluding the held-out fold for presets."""
+def predict_fusion_bundle(results_dir, diagnostics, effort, preset_id=None) -> Dict[str, float]:
+    """Fit 2D RF, 7D RF, and 2D LR on full benchmark (or excluding preset's speaker fold)."""
     from swe599_avatar.fusion.pipeline import D3_SCALAR_KEYS, make_classifier
 
     df = pd.read_csv(results_dir / "clip_level_results.csv").set_index("clip_id")
@@ -238,107 +243,300 @@ def predict_fusion(results_dir, diagnostics, effort, preset_id=None):
         seed += fold
     diag = json.loads((results_dir / "temporal_features.json").read_text())
     features = diag.get("D3_ICCV25") or diag["D3_Avatar_ICCV25"]
+    y = df.label.eq("fake").astype(int).to_numpy()
 
-    def vector(d, e):
+    def vec7(d, e):
         return [float(d[key]) for key in D3_SCALAR_KEYS] + [float(e)]
 
-    x = [vector(features[c], e) for c, e in df.Effort_FFPP_ICML25_Raw.items()]
-    model = make_classifier("rf", seed).fit(x, df.label.eq("fake").astype(int))
-    return float(model.predict_proba([vector(diagnostics, effort)])[0, 1])
+    def vec2(d, e):
+        return [float(d["volatility"]), float(e)]
+
+    x7 = [vec7(features[c], e) for c, e in df.Effort_FFPP_ICML25_Raw.items()]
+    x2 = [vec2(features[c], e) for c, e in df.Effort_FFPP_ICML25_Raw.items()]
+    rf7 = make_classifier("rf", seed).fit(x7, y)
+    rf2 = make_classifier("rf", seed).fit(x2, y)
+    lr2 = make_classifier("logreg", seed).fit(x2, y)
+    return {
+        RF2_KEY: float(rf2.predict_proba([vec2(diagnostics, effort)])[0, 1]),
+        RF_KEY: float(rf7.predict_proba([vec7(diagnostics, effort)])[0, 1]),
+        LR2_KEY: float(lr2.predict_proba([vec2(diagnostics, effort)])[0, 1]),
+    }
 
 
-def analyze_live_video(
+def predict_fusion(results_dir, diagnostics, effort, preset_id=None):
+    """Fit 7D RF on all training clips for uploads, excluding the held-out fold for presets."""
+    return predict_fusion_bundle(results_dir, diagnostics, effort, preset_id)[RF_KEY]
+
+
+def _crop_video_dir() -> Path:
+    d = Path(tempfile.gettempdir()) / "swe599_demo_crops"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _save_crop_video(frames_rgb: np.ndarray, stem: str, fps: float = 15.0) -> Optional[str]:
+    """Encode a (T, H, W, 3) RGB face crop sequence into a browser-playable H.264 MP4."""
+    if frames_rgb is None or len(frames_rgb) == 0:
+        return None
+    h, w = int(frames_rgb.shape[1]), int(frames_rgb.shape[2])
+    out_path = _crop_video_dir() / f"{stem}_{int(time.time() * 1000)}.mp4"
+    cmd = [
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-f", "rawvideo", "-vcodec", "rawvideo",
+        "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps),
+        "-i", "pipe:0",
+        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20",
+        "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        str(out_path),
+    ]
+    res = subprocess.run(cmd, input=np.ascontiguousarray(frames_rgb, dtype=np.uint8).tobytes(),
+                         capture_output=True)
+    return str(out_path) if res.returncode == 0 and out_path.exists() else None
+
+
+def _get_live_detector(key: str, factory, keep_warm: bool):
+    """Reuse loaded detectors on CPU for responsive interactive demos."""
+    if keep_warm and key in _WARM_DETECTORS:
+        return _WARM_DETECTORS[key]
+    det = factory()
+    det.load()
+    if keep_warm:
+        _WARM_DETECTORS[key] = det
+    return det
+
+
+def _pipeline_status_md(stage: int, lines: List[str], header: str) -> str:
+    steps = [
+        "1. MTCNN face detection & stabilization",
+        "2. D3 temporal acceleration (CLIP ViT-B/16)",
+        "3. ReStraV-based curvature (DINOv2 ViT-S/14)",
+        "4. Effort FF++ spatial SVD (CLIP ViT-L/14)",
+        "5. Spatio-Temporal Fusion (2D RF, 7D RF, 2D LR)",
+    ]
+    bar = []
+    for i, label in enumerate(steps, 1):
+        icon = "✅" if i < stage else ("⏳" if i == stage else "⬜")
+        bar.append(f"{icon} {label}")
+    extra = ("\n\n" + "\n".join(lines)) if lines else ""
+    return f"### {header}\n" + "\n".join(bar) + extra
+
+
+def stream_live_pipeline(
     preset_choice: Optional[str],
-    uploaded_path: Optional[str],
-    use_cached: bool,
+    video_path: Optional[str],
     bank: Dict[str, DemoClip],
     preset_map: Dict[str, str],
     results_dir: Path = DEFAULT_RESULTS_DIR,
     data_dir: Path = DEFAULT_DATA_DIR,
-) -> Tuple[str, Optional[np.ndarray], pd.DataFrame, Any, Dict[str, Any]]:
-    """Run live MTCNN + D3/ReStraV inference or fast precomputed lookup for preset clips."""
-    cid = preset_map.get(preset_choice or "") if not uploaded_path else None
+):
+    """Stream live MTCNN -> D3 -> ReStraV -> Effort -> Fusion progress step-by-step."""
+    cid = preset_map.get(preset_choice or "")
     clip = bank.get(cid) if cid else None
-    vfile = Path(uploaded_path) if uploaded_path else (clip.video_path if clip else None)
+    raw_preset = (data_dir / "clips" / clip.label / f"{cid}.mp4") if clip else None
+    vfile = Path(video_path) if video_path else raw_preset
+    # Only treat as preset (held-out fold) if user did not replace the video with an external upload
+    is_preset = bool(clip and raw_preset and vfile and vfile.name == raw_preset.name)
+    active_cid = cid if is_preset else None
 
-    if use_cached and clip is not None:
-        strip, note = _extract_face_strip(vfile) if (vfile and vfile.exists()) else (None, "Cached")
-        md = (
-            f"### Cached 7D RF · {fusion_verdict(clip.scores)}\n"
-            f"- **Preset:** `{clip.clip_id}` — **{clip.speaker_name}** "
-            f"(`{clip.label.upper()} / {clip.generator}`) · {note}"
-        )
-        rep = {
-            "clip_id": clip.clip_id,
-            "ground_truth": clip.label,
-            "generator": clip.generator,
-            "d3_volatility": clip.d3_diag.get("volatility"),
-            "restrav_curvature_deg": clip.rs_diag.get("mean_curvature_deg"),
-            "scores": {k: round(v, 4) for k, v in clip.scores.items() if k.endswith("_Prob")},
-        }
-        return (
-            md,
-            strip,
-            build_detector_table(clip.scores),
-            render_temporal_plot(clip.d3_diag, clip.rs_diag, f"Forensic Trace: {clip.clip_id}"),
-            rep,
-        )
-
-    if clip:
-        vfile = data_dir / "clips" / clip.label / f"{cid}.mp4"
     if vfile is None or not vfile.exists():
-        return "Please select a preset MP4 or upload a video.", None, pd.DataFrame(), None, {}
+        yield "Please select a preset MP4 or upload a video.", None, None, pd.DataFrame(), None
+        return
 
+    t_start = time.perf_counter()
+    device_note = "CPU"
     try:
         import cv2  # noqa: F401
         import facenet_pytorch  # noqa: F401
-        import torch  # noqa: F401
+        import torch
         import transformers  # noqa: F401
 
         from swe599_avatar.detectors.d3_iccv25 import D3Detector
         from swe599_avatar.detectors.effort_icml25 import EffortDetector
         from swe599_avatar.detectors.restrav_neurips25 import ReStraVDetector
         from swe599_avatar.preprocessing.face_crop import MTCNNVideoExtractor
+
+        use_cuda = torch.cuda.is_available()
+        device_note = "GPU (CUDA)" if use_cuda else "CPU"
     except ModuleNotFoundError as exc:
         strip, _ = _extract_face_strip(vfile)
         warn = (
-            f"### ⚠️ Live GPU Inference Unavailable Locally (`{exc.name}` not installed)\n"
-            "- Keep **Use cached T4 diagnostics (instant)** checked on this CPU-only laptop, "
-            "or launch `app/demo.py --share` on **Google Colab T4** for live custom-MP4 inference."
+            f"### ⚠️ Live Pipeline Dependency Missing (`{exc.name}`)\n"
+            "Install `torch`, `transformers`, `gdown`, and `facenet-pytorch` in `.venv`."
         )
-        return warn, strip, pd.DataFrame(), None, {"error": f"missing_dependency:{exc.name}"}
+        yield warn, None, strip, pd.DataFrame(), None
+        return
 
-    crops = MTCNNVideoExtractor()(vfile)
+    keep_warm = not use_cuda
+    notes: List[str] = []
+    if is_preset and clip:
+        notes.append(
+            f"- **Input:** `{clip.clip_id}` ({clip.speaker_name} · `{clip.label.upper()} / "
+            f"{clip.generator}`) · Running on **{device_note}**"
+        )
+    else:
+        notes.append(f"- **Input:** `{vfile.name}` (Custom upload) · Running on **{device_note}**")
+
+    title = "Running Live Forensic Pipeline…"
+    # Stage 1: MTCNN
+    yield _pipeline_status_md(1, notes, title), None, None, pd.DataFrame(), None
+    t0 = time.perf_counter()
+    extractor = _WARM_DETECTORS.get("mtcnn") if keep_warm else None
+    if extractor is None:
+        extractor = MTCNNVideoExtractor()
+        if keep_warm:
+            _WARM_DETECTORS["mtcnn"] = extractor
+    crops = extractor(vfile)
     idx = np.linspace(0, len(crops.frames_32) - 1, 4, dtype=int)
     strip = np.concatenate([crops.frames_32[i] for i in idx], axis=1)
-    outs = {}
-    for key, det, stream in (
-        ("d3", D3Detector(polarity="avatar"), crops.frames_32),
-        ("rs", ReStraVDetector(), crops.frames_32),
-        ("effort", EffortDetector(variant="ffpp"), crops.frames_2d),
-    ):
-        try:
-            det.load()
-            outs[key] = det.predict_clip(stream)
-        finally:
-            det.unload()
-    d3_r, rs_r, effort = outs["d3"], outs["rs"], outs["effort"]
-    scores = {
-        "D3_Avatar_ICCV25_Prob": d3_r.fake_prob,
-        "ReStraV_NeurIPS25_Prob": rs_r.fake_prob,
-        "Effort_FFPP_ICML25_Prob": effort.fake_prob,
-    }
-    scores[RF_KEY] = predict_fusion(results_dir, d3_r.diagnostics, effort.raw_score, cid)
-    mode = "Held-out fold" if cid else "Upload · trained on the full benchmark"
-    md = (
-        f"### Live 7D RF · {fusion_verdict(scores)}\n"
-        f"- {mode} · D3 `{d3_r.raw_score:.3f}` · ReStraV `{rs_r.raw_score:.1f}°`\n"
-        f"- MTCNN hits · 2D {crops.mtcnn_hits}/{crops.mtcnn_total}, "
-        f"temporal {crops.hits_32}/5"
+    crop_mp4 = _save_crop_video(crops.frames_32, vfile.stem)
+    notes.append(
+        f"- **MTCNN ({time.perf_counter() - t0:.1f}s):** "
+        f"2D `{crops.mtcnn_hits}/{crops.mtcnn_total}`, "
+        f"temporal `{crops.hits_32}/5` anchors → `32 × 224×224` stabilized face clip"
     )
-    rep = {"file": vfile.name, "d3_vol": round(d3_r.raw_score, 4), "scores": scores}
-    fig = render_temporal_plot(d3_r.diagnostics, rs_r.diagnostics, f"Live: {vfile.name}")
-    return md, strip, build_detector_table(scores), fig, rep
+    yield _pipeline_status_md(2, notes, title), crop_mp4, strip, pd.DataFrame(), None
+
+    # Stage 2: D3
+    t0 = time.perf_counter()
+    d3_det = _get_live_detector("d3", lambda: D3Detector(polarity="avatar"), keep_warm)
+    try:
+        d3_r = d3_det.predict_clip(crops.frames_32)
+    finally:
+        if not keep_warm:
+            d3_det.unload()
+    scores: Dict[str, float] = {"D3_Avatar_ICCV25_Prob": d3_r.fake_prob}
+    notes.append(f"- **D3 ({time.perf_counter() - t0:.1f}s):** volatility `{d3_r.raw_score:.3f}`")
+    fig_d3 = render_temporal_plot(d3_r.diagnostics, {}, f"Live Trace: {vfile.name}")
+    yield (
+        _pipeline_status_md(3, notes, title),
+        crop_mp4,
+        strip,
+        build_detector_table(scores),
+        fig_d3,
+    )
+
+    # Stage 3: ReStraV
+    t0 = time.perf_counter()
+    rs_det = _get_live_detector("rs", lambda: ReStraVDetector(), keep_warm)
+    try:
+        rs_r = rs_det.predict_clip(crops.frames_32)
+    finally:
+        if not keep_warm:
+            rs_det.unload()
+    scores["ReStraV_NeurIPS25_Prob"] = rs_r.fake_prob
+    notes.append(
+        f"- **ReStraV ({time.perf_counter() - t0:.1f}s):** mean angle `{rs_r.raw_score:.1f}°`"
+    )
+    fig_both = render_temporal_plot(d3_r.diagnostics, rs_r.diagnostics, f"Live Trace: {vfile.name}")
+    yield (
+        _pipeline_status_md(4, notes, title),
+        crop_mp4,
+        strip,
+        build_detector_table(scores),
+        fig_both,
+    )
+
+    # Stage 4: Effort FF++
+    t0 = time.perf_counter()
+    weights_dir = data_dir / "weights"
+    effort_det = _get_live_detector(
+        "effort", lambda: EffortDetector(variant="ffpp", weights_dir=weights_dir), keep_warm
+    )
+    try:
+        effort_r = effort_det.predict_clip(crops.frames_2d)
+    finally:
+        if not keep_warm:
+            effort_det.unload()
+    scores["Effort_FFPP_ICML25_Prob"] = effort_r.fake_prob
+    notes.append(
+        f"- **Effort FF++ ({time.perf_counter() - t0:.1f}s):** "
+        f"face score `{effort_r.raw_score:.3f}`"
+    )
+    yield (
+        _pipeline_status_md(5, notes, title),
+        crop_mp4,
+        strip,
+        build_detector_table(scores),
+        fig_both,
+    )
+
+    # Stage 5: Fusion (2D RF, 7D RF, 2D LR)
+    t0 = time.perf_counter()
+    fused = predict_fusion_bundle(results_dir, d3_r.diagnostics, effort_r.raw_score, active_cid)
+    scores.update(fused)
+    total_s = time.perf_counter() - t_start
+    mode = "Held-out speaker fold" if active_cid else "Trained on full 83-clip benchmark"
+    notes.append(f"- **Fusion ({time.perf_counter() - t0:.1f}s):** {mode} · Total `{total_s:.1f}s`")
+    yield (
+        _pipeline_status_md(6, notes, f"Analysis Complete ({total_s:.1f}s)"),
+        crop_mp4,
+        strip,
+        build_detector_table(scores),
+        fig_both,
+    )
+
+
+def build_playable_pairs(
+    pairs_json: Path, bank: Dict[str, DemoClip]
+) -> List[Tuple[str, str]]:
+    """Return ordered (real_clip_id, fake_clip_id) pairs that have local videos."""
+    pairs = json.loads(Path(pairs_json).read_text(encoding="utf-8"))
+    out: List[Tuple[str, str]] = []
+    for pair in pairs:
+        rcid, fcid = str(pair["real_clip"]), str(pair["fake_clip"])
+        if (
+            rcid in bank
+            and fcid in bank
+            and bank[rcid].video_path is not None
+            and bank[fcid].video_path is not None
+        ):
+            out.append((rcid, fcid))
+    return out
+
+
+def pick_speaker_clip(
+    pair_idx: int,
+    speaker_pairs: List[Tuple[str, str]],
+    bank: Dict[str, DemoClip],
+    seen: Optional[List[int]] = None,
+):
+    """Select real or AI twin with 50/50 probability for a given speaker index."""
+    if not speaker_pairs:
+        return None, [], None, "No local MP4 clips found.", pd.DataFrame(), None, None, ""
+    idx = pair_idx % len(speaker_pairs)
+    cid = random.choice(speaker_pairs[idx])
+    updated_seen = list(seen or [])
+    if idx not in updated_seen:
+        updated_seen.append(idx)
+    if len(updated_seen) >= len(speaker_pairs):
+        updated_seen = [idx]
+    msg = f"**Speaker {idx + 1}** — Watch the clip and choose **Real Human** or **AI Avatar**."
+    return (
+        cid,
+        updated_seen,
+        str(bank[cid].video_path),
+        msg,
+        pd.DataFrame(),
+        None,
+        None,
+        "",
+    )
+
+
+def pick_next_unseen_speaker(
+    speaker_pairs: List[Tuple[str, str]],
+    bank: Dict[str, DemoClip],
+    seen: Optional[List[int]] = None,
+):
+    """Pick a random speaker not yet visited in the current cycle."""
+    if not speaker_pairs:
+        return None, [], None, "No local MP4 clips found.", pd.DataFrame(), None, None, ""
+    visited = set(seen or [])
+    remaining = [i for i in range(len(speaker_pairs)) if i not in visited]
+    if not remaining:
+        remaining = list(range(len(speaker_pairs)))
+        seen = []
+    return pick_speaker_clip(random.choice(remaining), speaker_pairs, bank, seen)
 
 
 def build_demo(
@@ -352,6 +550,7 @@ def build_demo(
     if results_dir == DEFAULT_RESULTS_DIR and not results_dir.exists() and PREVIEW_DIR.exists():
         results_dir = PREVIEW_DIR
     bank = load_demo_bank(pairs_json=pairs_json, results_dir=results_dir, data_dir=data_dir)
+    speaker_pairs = build_playable_pairs(pairs_json, bank)
     playable = [c.clip_id for c in bank.values() if c.video_path is not None]
     preset_map = {
         f"[{'REAL' if bank[c].label == 'real' else f'FAKE - {bank[c].generator}'}] "
@@ -360,16 +559,14 @@ def build_demo(
     }
     preset_labels = list(preset_map.keys())
 
-    def pick_random(prev_id: Optional[str]):
-        pool = [c for c in playable if c != prev_id] or playable
-        if not pool:
-            return None, None, "No local MP4 clips found.", pd.DataFrame(), None, None, ""
-        cid = random.choice(pool)
-        msg = "Watch the clip and choose **Real Human** or **AI Avatar**."
-        return cid, str(bank[cid].video_path), msg, pd.DataFrame(), None, None, ""
-
-    init_cid = playable[0] if playable else None
+    init_cid = random.choice(speaker_pairs[0]) if speaker_pairs else None
     init_vid = str(bank[init_cid].video_path) if init_cid else None
+    init_seen = [0] if speaker_pairs else []
+    init_msg = (
+        "**Speaker 1** — Watch the clip and choose **Real Human** or **AI Avatar**."
+        if init_cid
+        else "No local MP4 clips found."
+    )
     with gr.Blocks(title="SWE 599 — AI Avatar Forensics Demo") as demo:
         gr.Markdown(
             "# SWE 599 — Commercial AI Avatar Forensics Demo\n"
@@ -380,6 +577,27 @@ def build_demo(
         with gr.Tabs():
             with gr.Tab("🎯 Can YOU Beat the Detector?"):
                 cur_id = gr.State(init_cid)
+                seen_state = gr.State(init_seen)
+                gr.Markdown(
+                    f"Pick a speaker (`1–{len(speaker_pairs)}`) — each click serves either their "
+                    "real clip or AI twin with 50/50 probability."
+                )
+                speaker_btns = []
+                cols_per_row = 8
+                for start in range(0, len(speaker_pairs), cols_per_row):
+                    with gr.Row():
+                        for idx in range(start, min(start + cols_per_row, len(speaker_pairs))):
+                            speaker_btns.append(
+                                (
+                                    idx,
+                                    gr.Button(
+                                        f"Speaker {idx + 1}",
+                                        size="sm",
+                                        min_width=95,
+                                        variant="secondary",
+                                    ),
+                                )
+                            )
                 with gr.Row():
                     with gr.Column():
                         q_vid = gr.Video(
@@ -388,37 +606,76 @@ def build_demo(
                         with gr.Row():
                             b_real = gr.Button("👤 Real Human", variant="secondary")
                             b_fake = gr.Button("🤖 AI Avatar", variant="primary")
-                            b_next = gr.Button("🎲 Next Clip")
+                            b_next = gr.Button("🎲 Random Speaker")
                         t_lbl = gr.Markdown("")
                         t_vid = gr.Video(label="👯 Paired Twin (Same Speaker)", height=260)
                     with gr.Column():
-                        q_res = gr.Markdown("Watch the clip and make your guess!")
+                        q_res = gr.Markdown(init_msg)
                         q_tbl = gr.Dataframe(label="Detector Comparison", interactive=False)
                         q_plt = gr.Plot(label="32-Frame Temporal Forensics")
                 outs = [q_res, q_tbl, q_plt, t_vid, t_lbl]
+                pick_outs = [cur_id, seen_state, q_vid, *outs]
                 b_real.click(lambda c: evaluate_challenge_guess(c, "real", bank), [cur_id], outs)
                 b_fake.click(lambda c: evaluate_challenge_guess(c, "fake", bank), [cur_id], outs)
-                b_next.click(pick_random, [cur_id], [cur_id, q_vid, *outs])
+                b_next.click(
+                    lambda s: pick_next_unseen_speaker(speaker_pairs, bank, s),
+                    [seen_state],
+                    pick_outs,
+                )
+                for idx, btn in speaker_btns:
+                    btn.click(
+                        lambda s, i=idx: pick_speaker_clip(i, speaker_pairs, bank, s),
+                        [seen_state],
+                        pick_outs,
+                    )
             with gr.Tab("🔬 Live Forensic Pipeline"):
+                def _preset_video_path(choice: Optional[str]) -> Optional[str]:
+                    cid = preset_map.get(choice or "")
+                    if not cid or cid not in bank:
+                        return None
+                    raw = data_dir / "clips" / bank[cid].label / f"{cid}.mp4"
+                    if raw.exists():
+                        return str(raw)
+                    return str(bank[cid].video_path) if bank[cid].video_path else None
+
+                init_p = preset_labels[0] if preset_labels else None
+                init_raw = _preset_video_path(init_p)
                 with gr.Row():
                     with gr.Column():
-                        init_p = preset_labels[0] if preset_labels else None
-                        p_drop = gr.Dropdown(preset_labels, value=init_p, label="Preset MP4")
-                        p_up = gr.Video(label="Or Upload Custom MP4 (optional)", height=240)
-                        p_ch = gr.Checkbox(value=True, label="Use cached T4 diagnostics (instant)")
-                        p_run = gr.Button("🔍 Analyze Video", variant="primary")
-                        p_img = gr.Image(label="Face Preview Strip (4 Frames)")
+                        p_drop = gr.Dropdown(
+                            ["(Custom Upload)", *preset_labels],
+                            value=init_p,
+                            label="Preset MP4 (or choose Custom Upload)",
+                        )
+                        p_vid = gr.Video(
+                            value=init_raw,
+                            label="1. Input Video (Playable Preset or Upload MP4)",
+                            height=250,
+                        )
+                        p_run = gr.Button("🔍 Run Live Pipeline", variant="primary")
+                        p_crop_vid = gr.Video(
+                            label="2. MTCNN Cropped Face Video (32 Stabilized Frames)",
+                            interactive=False,
+                            height=220,
+                        )
+                        p_img = gr.Image(label="3. MTCNN 4-Frame Face Strip (224×224)")
                     with gr.Column():
-                        p_md = gr.Markdown("Select a preset MP4 or upload a clip, then Analyze.")
-                        p_tbl = gr.Dataframe(label="Model Predictions", interactive=False)
-                        p_plt = gr.Plot(label="Temporal Trajectory Diagnostics")
-                        p_js = gr.JSON(label="Forensic JSON Report")
+                        p_md = gr.Markdown(
+                            "Select a preset MP4 or upload your own video, then click "
+                            "**Run Live Pipeline**."
+                        )
+                        p_tbl = gr.Dataframe(label="4. Model Predictions", interactive=False)
+                        p_plt = gr.Plot(label="5. Temporal Trajectory Diagnostics")
+                def _run_live(pr, vid):
+                    yield from stream_live_pipeline(
+                        pr, vid, bank, preset_map, results_dir, data_dir
+                    )
+
+                p_drop.change(_preset_video_path, [p_drop], [p_vid])
                 p_run.click(
-                    lambda pr, up, ch: analyze_live_video(
-                        pr, up, ch, bank, preset_map, results_dir, data_dir
-                    ),
-                    [p_drop, p_up, p_ch],
-                    [p_md, p_img, p_tbl, p_plt, p_js],
+                    _run_live,
+                    [p_drop, p_vid],
+                    [p_md, p_crop_vid, p_img, p_tbl, p_plt],
                 )
     return demo
 
@@ -431,10 +688,13 @@ def main() -> None:
     p.add_argument("--share", action="store_true")
     p.add_argument("--port", type=int, default=7860)
     a = p.parse_args()
+    allowed = [
+        str((a.data_dir / name).resolve()) for name in ("clips", "demo_faces")
+    ] + [str(_crop_video_dir().resolve())]
     build_demo(a.pairs_json, a.results_dir, a.data_dir).launch(
         server_port=a.port,
         share=a.share,
-        allowed_paths=[str((a.data_dir / name).resolve()) for name in ("clips", "demo_faces")],
+        allowed_paths=allowed,
     )
 
 
