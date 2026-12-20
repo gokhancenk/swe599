@@ -26,13 +26,19 @@ from swe599_avatar.detectors import (
 )
 from swe599_avatar.detectors.legacy_hf import LEGACY_SPECS, LegacyHFDetector
 from swe599_avatar.manifest import load_manifest
-from swe599_avatar.preprocessing.face_crop import ClipCrops, load_clip_cache
+from swe599_avatar.preprocessing.face_crop import (
+    ClipCrops,
+    PreprocessConfig,
+    crop_fingerprint,
+    load_clip_cache,
+)
 
+FINAL_MODELS = ["d3", "d3_avatar", "restrav", "effort_ffpp", "effort_genimage", "demamba"]
 MODEL_GROUPS: Dict[str, List[str]] = {
     "sota2025": ["d3", "restrav"],
-    "sota2025_all": ["d3", "restrav", "effort", "demamba"],
+    "sota2025_all": ["effort" if m == "effort_ffpp" else m for m in FINAL_MODELS],
     "legacy": list(LEGACY_SPECS.keys()),
-    "all": ["d3", "restrav", *LEGACY_SPECS.keys()],
+    "all": [*FINAL_MODELS, *LEGACY_SPECS],
 }
 
 
@@ -43,8 +49,9 @@ def expand_model_keys(keys: Sequence[str]) -> List[str]:
         k = raw.strip().lower()
         expanded = MODEL_GROUPS.get(k, [k])
         for item in expanded:
-            if item not in seen:
-                seen.add(item)
+            canonical = "effort_ffpp" if item == "effort" else item
+            if canonical not in seen:
+                seen.add(canonical)
                 out.append(item)
     return out
 
@@ -142,14 +149,24 @@ def evaluate_manifest(
         npz = crops_dir / f"{cid}.npz"
         if npz.exists():
             crop_bank[cid] = load_clip_cache(npz)
+            video = root / "clips" / row.label / f"{cid}.mp4"
+            if video.exists():
+                expected = crop_fingerprint(video, row, PreprocessConfig())
+                if crop_bank[cid].fingerprint != expected:
+                    raise ValueError(f"Stale crop cache for {cid}. Run preprocess first.")
             available_rows.append(cid)
+    missing = set(df.clip_id) - set(available_rows)
+    if missing:
+        raise FileNotFoundError(f"Missing crop caches: {sorted(missing)}")
     eval_df = df[df["clip_id"].isin(available_rows)].reset_index(drop=True)
     if eval_df.empty:
         raise FileNotFoundError(f"No cached NPZ crops found in {crops_dir}")
 
-    active_dets = list(detectors) if detectors is not None else [
-        create_detector(k) for k in expand_model_keys(model_keys)
-    ]
+    active_dets = (
+        list(detectors)
+        if detectors is not None
+        else [create_detector(k) for k in expand_model_keys(model_keys)]
+    )
     y_true = (eval_df["label"] == "fake").astype(int).to_numpy()
     summary_rows: List[Dict[str, object]] = []
     diagnostics_store: Dict[str, Dict[str, object]] = {}
@@ -168,16 +185,18 @@ def evaluate_manifest(
                 diagnostics_store[det.name][cid] = res.diagnostics
         det.unload()
 
-        eval_df[f"{det.name}_Prob"] = np.round(probs, 4)
-        eval_df[f"{det.name}_Raw"] = np.round(raws, 4)
+        eval_df[f"{det.name}_Prob"] = probs
+        eval_df[f"{det.name}_Raw"] = raws
         metrics = compute_binary_metrics(y_true, np.array(probs), np.array(raws))
-        summary_rows.append({
-            "Model": det.name,
-            "Family": det.family,
-            "Clips": len(eval_df),
-            **metrics,
-            "Latency_s": round(float(np.mean(lats)), 3),
-        })
+        summary_rows.append(
+            {
+                "Model": det.name,
+                "Family": det.family,
+                "Clips": len(eval_df),
+                **metrics,
+                "Latency_s": round(float(np.mean(lats)), 3),
+            }
+        )
 
     summary_df = pd.DataFrame(summary_rows)
     summary_df.to_csv(out_dir / "benchmark_summary.csv", index=False)

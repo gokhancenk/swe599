@@ -89,12 +89,14 @@ def build_fusion_dataset(
 
     rows, d3_rows, rs_rows, fft_rows, d3_vols, curvs = [], [], [], [], [], []
     crops_path = Path(crops_dir) if crops_dir is not None else None
-    all_have_crops = include_fft and crops_path is not None and crops_path.exists()
+    all_have_crops = include_fft and crops_path is not None
+    if all_have_crops and not crops_path.exists():
+        raise FileNotFoundError("FFT requires crop caches. Use --no-fft to omit this ablation.")
 
     for row in df.itertuples(index=False):
         cid = str(row.clip_id)
         if cid not in d3_map or cid not in rs_map:
-            continue
+            raise ValueError(f"Missing temporal features for {cid}")
         d3_d, rs_d = d3_map[cid], rs_map[cid]
         rows.append({"clip_id": cid, "speaker_id": str(row.speaker_id),
                      "label": str(row.label), "generator": str(row.generator)})
@@ -107,7 +109,7 @@ def build_fusion_dataset(
             if npz.exists():
                 fft_rows.append(extract_frequency_features(load_clip_cache(npz).frames_32))
             else:
-                all_have_crops = False
+                raise FileNotFoundError(f"Missing FFT crop cache: {npz}")
 
     if not rows:
         raise ValueError("No overlapping clips found between manifest and temporal_features.json")
@@ -120,6 +122,10 @@ def build_fusion_dataset(
         blocks["fft"] = np.asarray(fft_rows, dtype=np.float64)
     if clip_results_csv is not None and Path(clip_results_csv).exists():
         cdf = pd.read_csv(clip_results_csv)
+        for col in ("label", "speaker_id", "roi_crop", "start_sec", "end_sec", "youtube_url"):
+            if col in cdf and not (cdf.set_index("clip_id")[col].reindex(df.clip_id).to_numpy()
+                                   == df[col].to_numpy()).all():
+                raise ValueError(f"Stale clip results: {col} differs from manifest")
         if "clip_id" in cdf.columns and "Effort_FFPP_ICML25_Raw" in cdf.columns:
             eff_map = dict(zip(cdf["clip_id"].astype(str), cdf["Effort_FFPP_ICML25_Raw"]))
             if all(r["clip_id"] in eff_map for r in rows):
@@ -145,7 +151,7 @@ def make_classifier(kind: str = "logreg", random_state: int = 42):
     if k == "mlp":
         clf = MLPClassifier(
             hidden_layer_sizes=(32, 16), alpha=1.0, solver="lbfgs",
-            max_iter=2000, random_state=random_state,
+            max_iter=5000, random_state=random_state,
         )
         return Pipeline([("scaler", StandardScaler()), ("clf", clf)])
     if k == "rf":
@@ -205,7 +211,7 @@ def run_fusion_benchmark(
     eff_folds = min(n_splits, n_spk)
 
     def _rec(name: str, fam: str, probs: np.ndarray, raw: np.ndarray, d: int, k: int) -> None:
-        oof_df[f"{name}_Prob"] = np.round(probs, 4)
+        oof_df[f"{name}_Prob"] = probs
         m = compute_binary_metrics(ds.y, probs, raw)
         summary_rows.append({"Model": name, "Family": fam, "Features": d,
                              "Clips": len(ds.y), "Speakers": n_spk, "Folds": k, **m})

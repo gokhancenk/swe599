@@ -195,6 +195,7 @@ def _build_xclip_demamba():
             x = F.silu(self.conv1d(x.transpose(1, 2))[:, :, :length].transpose(1, 2))
             y = self._scan(x, self.x_proj, self.dt_proj, self.A_log, self.D)
             if self.config.bimamba:
+                # Upstream flips channels here and leaves conv1d_b unused.
                 y_b = self._scan(
                     x.flip([-1]), self.x_proj_b, self.dt_proj_b, self.A_b_log, self.D_b
                 )
