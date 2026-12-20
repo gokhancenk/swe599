@@ -73,3 +73,10 @@ def test_preprocess_manifest_caches_npz_and_writes_grid(tmp_path: Path):
     calls.clear()
     rep2 = preprocess_manifest(manifest, data_dir, extractor=mock_extractor)
     assert rep2.processed == 0 and rep2.skipped == 2 and calls == []
+    assert (data_dir / "crops/temporal_32_grid.png").exists()
+    (data_dir / "clips/fake/c01.mp4").write_bytes(b"new video")
+    rep3 = preprocess_manifest(manifest, data_dir, extractor=mock_extractor)
+    assert rep3.processed == 1 and calls == ["c01.mp4"]
+    manifest.write_text(manifest.read_text().replace("Authentic,full", "Authentic,left"))
+    rep4 = preprocess_manifest(manifest, data_dir, extractor=mock_extractor)
+    assert rep4.processed == 1 and calls[-1] == "c02.mp4"

@@ -49,6 +49,7 @@ def test_generate_4_plots_and_cli(tmp_path: Path):
     _seed_outputs(tmp_path)
     figs = generate_all_plots(tmp_path)
     assert len(figs) == 4
+    assert all(p.with_suffix(".pdf").exists() for p in figs)
     assert all(p.exists() and p.stat().st_size > 1000 for p in figs)
     out2 = tmp_path / "cli_figs"
     assert main(["plot", "--results-dir", str(tmp_path), "--output-dir", str(out2)]) == 0
@@ -81,3 +82,42 @@ def test_run_full_pipeline_merges_classifiers_and_respects_skips(tmp_path: Path)
     assert set(merged["Model"]) == {"Fusion_Temporal_CV_logreg", "Fusion_Temporal_CV_mlp"}
     args = build_parser().parse_args(["run-all", "--data-dir", str(tmp_path), "--skip-ingest"])
     assert args.command == "run-all" and args.skip_ingest is True
+
+
+def test_pipeline_stops_on_failed_stage(tmp_path):
+    from types import SimpleNamespace
+
+    import pytest
+
+    for stage in ("ingest", "preprocess"):
+        with pytest.raises(RuntimeError, match="missing"):
+            run_full_pipeline(
+                tmp_path / "manifest.csv", tmp_path, skip_ingest=stage == "preprocess",
+                stages={stage: lambda **kw: SimpleNamespace(failed=["missing"])},
+            )
+
+
+def test_paired_statistics_and_alignment(tmp_path):
+    import pytest
+
+    from swe599_avatar.evaluation.statistics import (
+        D3,
+        aligned_scores,
+        generator_auc,
+        speaker_summary,
+    )
+
+    _seed_outputs(tmp_path)
+    clips = pd.read_csv(tmp_path / "clip_level_results.csv")
+    clips["speaker_id"] = ["a", "a", "b", "b"]
+    clips[D3 + "_Raw"] = clips.D3_ZeroShot_avatar_Raw
+    oof = pd.read_csv(tmp_path / "fusion_oof_predictions.csv").iloc[::-1]
+    oof["fold"] = [1, 1, 0, 0]
+    frame, scores = aligned_scores(clips, oof)
+    stats = speaker_summary(frame, scores, repeats=100)
+    assert stats.paired_wins.eq(2).all() and stats.CI_low.eq(1).all()
+    assert stats.delta_vs_D3.eq(0).all()
+    assert generator_auc(frame, scores).eq(1).all().all()
+    oof.loc[0, "fold"] = 1
+    with pytest.raises(ValueError, match="speaker folds"):
+        aligned_scores(clips, oof)

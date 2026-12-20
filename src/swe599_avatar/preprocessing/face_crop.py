@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import hashlib
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,6 +14,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
+from swe599_avatar.ingestion.pipeline import clip_is_current
 from swe599_avatar.manifest import load_manifest
 
 matplotlib.use("Agg")
@@ -41,6 +43,20 @@ class ClipCrops:
     mtcnn_hits: int
     mtcnn_total: int
     total_video_frames: int
+    hits_16: int = 0
+    hits_32: int = 0
+    fps: float = 0.0
+    fingerprint: str = ""
+
+
+def crop_fingerprint(video_path: Path, row, cfg: PreprocessConfig) -> str:
+    """Bind crops to exact video bytes, trim details and extractor settings."""
+    key = ("v1", row.youtube_url, row.roi_crop, float(row.start_sec), float(row.end_sec), cfg)
+    digest = hashlib.sha256(repr(key).encode())
+    with video_path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
 
 
 @dataclass
@@ -125,8 +141,10 @@ def crop_and_resize_face(
 
 def save_clip_cache(path: Path, crops: ClipCrops) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp.npz")
     np.savez_compressed(
-        path,
+        tmp, hits_16=crops.hits_16, hits_32=crops.hits_32, fps=crops.fps,
+        fingerprint=crops.fingerprint,
         frames_2d=crops.frames_2d.astype(np.uint8),
         frames_16=crops.frames_16.astype(np.uint8),
         frames_32=crops.frames_32.astype(np.uint8),
@@ -134,6 +152,7 @@ def save_clip_cache(path: Path, crops: ClipCrops) -> None:
         mtcnn_total=np.int32(crops.mtcnn_total),
         total_video_frames=np.int32(crops.total_video_frames),
     )
+    tmp.replace(path)
 
 
 def load_clip_cache(path: Path) -> ClipCrops:
@@ -141,6 +160,8 @@ def load_clip_cache(path: Path) -> ClipCrops:
         return ClipCrops(
             d["frames_2d"], d["frames_16"], d["frames_32"],
             int(d["mtcnn_hits"]), int(d["mtcnn_total"]), int(d["total_video_frames"]),
+            int(d.get("hits_16", 0)), int(d.get("hits_32", 0)), float(d.get("fps", 0)),
+            str(d.get("fingerprint", "")),
         )
 
 
@@ -191,6 +212,7 @@ class MTCNNVideoExtractor:
         import cv2
 
         cap = cv2.VideoCapture(str(video_path))
+        fps = cap.get(cv2.CAP_PROP_FPS)
         n_total = sum(1 for _ in iter(lambda: cap.grab(), False))
         cap.release()
         plans = sample_stream_indices(
@@ -216,9 +238,13 @@ class MTCNNVideoExtractor:
             hits += int(box is not None)
             crops_2d.append(crop_and_resize_face(get_f(idx), box, sz, m))
 
+        temporal_hits = []
+
         def stabilized(indices: List[int]) -> np.ndarray:
             anc = np.linspace(0, len(indices) - 1, self.cfg.stabilize_anchors, dtype=int)
-            stable = stabilize_median_box([self._detect_box(get_f(indices[k])) for k in anc])
+            boxes = [self._detect_box(get_f(indices[k])) for k in anc]
+            temporal_hits.append(sum(box is not None for box in boxes))
+            stable = stabilize_median_box(boxes)
             return np.stack([
                 crop_and_resize_face(get_f(i), stable, self.cfg.img_size, self.cfg.face_margin)
                 for i in indices
@@ -226,7 +252,7 @@ class MTCNNVideoExtractor:
 
         res = ClipCrops(
             np.stack(crops_2d), stabilized(plans["16"]), stabilized(plans["32"]),
-            hits, len(plans["2d"]), n_total,
+            hits, len(plans["2d"]), n_total, *temporal_hits, fps,
         )
         gc.collect()
         return res
@@ -250,25 +276,35 @@ def preprocess_manifest(
     run_extract = extractor or MTCNNVideoExtractor(cfg=cfg)
     report, grid_entries, rows_meta = PreprocessReport(), [], []
 
-    for row in df.itertuples(index=False):
+    temporal_grid = []
+    for index, row in enumerate(df.itertuples(index=False), 1):
         cid = str(row.clip_id)
+        if index == 1 or index % 5 == 0 or index == len(df):
+            print(f"  MTCNN {index}/{len(df)} · {cid}", flush=True)
         cache_path = crops_dir / f"{cid}.npz"
         video_path = root / "clips" / str(row.label) / f"{cid}.mp4"
         try:
-            if cache_path.exists() and not overwrite:
-                crops = load_clip_cache(cache_path)
+            if not clip_is_current(video_path, row):
+                raise ValueError(f"Missing or stale clip {cid}. Restore bundle or run ingest.")
+            fingerprint = crop_fingerprint(video_path, row, cfg)
+            crops = load_clip_cache(cache_path) if cache_path.exists() and not overwrite else None
+            if crops is not None and crops.fingerprint == fingerprint:
                 report.skipped += 1
             else:
-                if not video_path.exists():
-                    raise FileNotFoundError(f"Missing clip file: {video_path}")
                 crops = run_extract(video_path)
+                crops.fingerprint = fingerprint
                 save_clip_cache(cache_path, crops)
                 report.processed += 1
             report.mtcnn_hits += crops.mtcnn_hits
             report.mtcnn_total += crops.mtcnn_total
             mid = crops.frames_2d[len(crops.frames_2d) // 2]
             grid_entries.append((cid, str(row.label), str(row.generator), mid))
+            temporal_grid.append((cid, str(row.label), str(row.generator),
+                                  crops.frames_32[len(crops.frames_32) // 2]))
             rows_meta.append({
+                "fps": crops.fps, "anchors_per_stream": cfg.stabilize_anchors,
+                "hits_16": crops.hits_16, "hits_32": crops.hits_32,
+                "fingerprint": fingerprint,
                 "clip_id": cid, "label": row.label, "generator": row.generator,
                 "total_frames": crops.total_video_frames, "mtcnn_hits": crops.mtcnn_hits,
                 "mtcnn_total": crops.mtcnn_total,
@@ -281,4 +317,5 @@ def preprocess_manifest(
         pd.DataFrame(rows_meta).to_csv(crops_dir / "preprocessing_report.csv", index=False)
     if grid_entries:
         save_verification_grid(grid_entries, crops_dir / "mtcnn_verification_grid.png")
+        save_verification_grid(temporal_grid, crops_dir / "temporal_32_grid.png")
     return report

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Sequence
 from urllib.parse import parse_qs, urlparse
 
-from swe599_avatar.manifest import load_manifest
+from swe599_avatar.manifest import load_manifest, parse_roi_box
 
 CommandRunner = Callable[[Sequence[str]], object]
 
@@ -64,6 +64,9 @@ def _sanitize_id(raw_id: str) -> str:
 def roi_crop_filter(roi_crop: str) -> Optional[str]:
     """Return FFmpeg -vf crop expression for a validated ROI preset."""
     key = roi_crop.strip().lower()
+    if key.startswith("box:"):
+        x0, y0, x1, y1 = parse_roi_box(key)
+        return f"crop=iw*{x1-x0:.10f}:ih*{y1-y0:.10f}:iw*{x0}:ih*{y0},{_SCALE_CAP}"
     if key not in _ROI_FILTERS:
         raise ValueError(f"Unsupported roi_crop preset: {roi_crop}")
     return _ROI_FILTERS[key]
@@ -132,6 +135,20 @@ def _default_runner(cmd: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(list(cmd), check=True, text=True)
 
 
+def trim_key(row) -> str:
+    return f"{row.youtube_url}|{row.roi_crop}|{float(row.start_sec)}|{float(row.end_sec)}"
+
+
+def clip_is_current(path: Path, row) -> bool:
+    if not path.is_file():
+        return False
+    marker = path.with_suffix(".trim")
+    if marker.exists():
+        return marker.read_text() == trim_key(row)
+    # Legacy clips have no marker. None were cut with fractional boxes.
+    return not row.roi_crop.startswith("box:")
+
+
 def ingest_manifest(
     manifest_path: str | Path,
     data_dir: str | Path,
@@ -158,6 +175,13 @@ def ingest_manifest(
     report = IngestionReport()
     raw_paths: dict[str, Path] = {}
 
+    if not overwrite:
+        needed = [not clip_is_current(clips_dir / r.label / f"{r.clip_id}.mp4", r)
+                  for r in df.itertuples()]
+        report.skipped_clips = len(df) - sum(needed)
+        pending = df.loc[needed]
+        report.skipped_raw = df.youtube_url.nunique() - pending.youtube_url.nunique()
+        df = pending
     for url in df["youtube_url"].drop_duplicates():
         vid = extract_video_id(str(url))
         raw_path = raw_dir / f"{vid}.mp4"
@@ -178,9 +202,6 @@ def ingest_manifest(
     total_clips = len(df)
     for idx, row in enumerate(df.itertuples(index=False), start=1):
         clip_path = clips_dir / str(row.label) / f"{row.clip_id}.mp4"
-        if clip_path.exists() and not overwrite:
-            report.skipped_clips += 1
-            continue
         raw_path = raw_paths[str(row.youtube_url)]
         tmp_clip = clip_path.with_suffix(".tmp.mp4")
         cmd = build_ffmpeg_trim_command(
@@ -204,6 +225,7 @@ def ingest_manifest(
         try:
             exec_cmd(cmd)
             tmp_clip.replace(clip_path)
+            clip_path.with_suffix(".trim").write_text(trim_key(row))
             report.trimmed += 1
         except Exception as exc:
             tmp_clip.unlink(missing_ok=True)

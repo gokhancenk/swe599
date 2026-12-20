@@ -94,3 +94,37 @@ def test_cli_ingest_dry_run_and_clip_filter(tmp_path: Path, capsys):
     out = capsys.readouterr().out
     assert "[DRY-RUN]" in out
     assert "downloaded=2, trimmed=2" in out
+
+
+def test_fractional_roi_and_no_raw_download(tmp_path):
+    manifest = _write_sample_manifest(tmp_path / "manifest.csv")
+    manifest.write_text(manifest.read_text().replace("full", "box:0.3:0:0.75:0.8"))
+    assert "crop=iw*0.450" in roi_crop_filter("box:0.3:0:0.75:0.8")
+    for invalid in ("box:1:0:0:1", "box:0:0:1:2", "box:nan:0:1:1", "box:1"):
+        with pytest.raises(ValueError):
+            roi_crop_filter(invalid)
+    out = tmp_path / "clips/fake/c01.mp4"
+    out.parent.mkdir(parents=True)
+    out.write_bytes(b"cached")
+    rep = ingest_manifest(manifest, tmp_path, ["c01"], dry_run=True)
+    assert rep.skipped_clips == 0 and rep.downloaded == 1
+    manifest.write_text(manifest.read_text().replace("box:0.3:0:0.75:0.8", "full"))
+    rep = ingest_manifest(manifest, tmp_path, ["c01"], dry_run=True)
+    assert rep.skipped_clips == 1 and rep.downloaded == 0
+
+
+def test_bundle_roundtrip_and_reject_changed_manifest(tmp_path):
+    from swe599_avatar.bundle import bundle
+
+    manifest = _write_sample_manifest(tmp_path / "manifest.csv")
+    archive = tmp_path / "clips.zip"
+    for path in ("fake/c01", "real/c02", "fake/c03"):
+        dest = tmp_path / f"clips/{path}.mp4"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(b"video")
+    bundle(manifest, tmp_path, archive, pack=True)
+    bundle(manifest, tmp_path / "restore", archive)
+    assert (tmp_path / "restore/clips/real/c02.mp4").read_bytes() == b"video"
+    manifest.write_text(manifest.read_text().replace("full", "left"))
+    with pytest.raises(ValueError, match="manifest"):
+        bundle(manifest, tmp_path / "restore", archive)

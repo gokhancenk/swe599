@@ -49,11 +49,15 @@ def run_full_pipeline(
     if not skip_ingest:
         print("[1/5] Ingesting missing clips...", flush=True)
         results["ingest"] = fn_ingest(manifest_path=manifest_path, data_dir=root)
+        if results["ingest"].failed:
+            raise RuntimeError(f"Ingestion failed: {results['ingest'].failed}")
         results["executed"].append("ingest")
 
     if not skip_preprocess:
         print("[2/5] Extracting missing MTCNN face crops...", flush=True)
         results["preprocess"] = fn_pre(manifest_path=manifest_path, data_dir=root)
+        if results["preprocess"].failed:
+            raise RuntimeError(f"Preprocessing failed: {results['preprocess'].failed}")
         results["executed"].append("preprocess")
 
     if not skip_evaluate:
@@ -78,6 +82,9 @@ def run_full_pipeline(
             if merged_oof is None:
                 merged_oof = oof_df.copy()
             else:
+                for key in ("clip_id", "label", "speaker_id", "fold"):
+                    if key in merged_oof and not merged_oof[key].equals(oof_df[key]):
+                        raise ValueError(f"Classifier output mismatch: {key}")
                 new_cols = [c for c in oof_df.columns if c not in merged_oof.columns]
                 for col in new_cols:
                     merged_oof[col] = oof_df[col].to_numpy()

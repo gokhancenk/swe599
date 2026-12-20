@@ -27,6 +27,7 @@ def test_resolve_fake_indices_and_model_groups():
     assert resolve_fake_indices({0: "A", 1: "B"}) == [1]
     expanded = expand_model_keys(["sota2025", "d3", "legacy"])
     assert expanded[:2] == ["d3", "restrav"] and len(expanded) == 7
+    assert len(expand_model_keys(["all"])) == 11
 
 
 def test_compute_binary_metrics_perfect_separation():
@@ -55,3 +56,7 @@ def test_evaluate_manifest_exports_csv_and_diagnostics(tmp_path: Path):
     assert (data_dir / "outputs" / "benchmark_summary.csv").exists()
     diag = json.loads((data_dir / "outputs" / "temporal_features.json").read_text())
     assert "c02" in diag["Stub_SOTA"]
+
+    (data_dir / "crops/c01.npz").unlink()
+    with pytest.raises(FileNotFoundError, match="c01"):
+        evaluate_manifest(manifest, data_dir, detectors=[_StubDetector()])
