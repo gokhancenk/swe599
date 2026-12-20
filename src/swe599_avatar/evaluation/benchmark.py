@@ -171,7 +171,8 @@ def evaluate_manifest(
     summary_rows: List[Dict[str, object]] = []
     diagnostics_store: Dict[str, Dict[str, object]] = {}
 
-    for det in active_dets:
+    for index, det in enumerate(active_dets, 1):
+        print(f"  Detector {index}/{len(active_dets)} · {det.name} · loading", flush=True)
         det.load()
         probs, raws, lats = [], [], []
         diagnostics_store[det.name] = {}
@@ -184,6 +185,7 @@ def evaluate_manifest(
             if res.diagnostics:
                 diagnostics_store[det.name][cid] = res.diagnostics
         det.unload()
+        print(f"  {det.name} · {len(probs)} clips complete", flush=True)
 
         eval_df[f"{det.name}_Prob"] = probs
         eval_df[f"{det.name}_Raw"] = raws

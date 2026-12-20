@@ -277,8 +277,10 @@ def preprocess_manifest(
     report, grid_entries, rows_meta = PreprocessReport(), [], []
 
     temporal_grid = []
-    for row in df.itertuples(index=False):
+    for index, row in enumerate(df.itertuples(index=False), 1):
         cid = str(row.clip_id)
+        if index == 1 or index % 5 == 0 or index == len(df):
+            print(f"  MTCNN {index}/{len(df)} · {cid}", flush=True)
         cache_path = crops_dir / f"{cid}.npz"
         video_path = root / "clips" / str(row.label) / f"{cid}.mp4"
         try:
