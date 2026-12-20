@@ -75,8 +75,9 @@ def build_fusion_dataset(
     features_json: str | Path,
     crops_dir: Optional[str | Path] = None,
     include_fft: bool = True,
+    clip_results_csv: Optional[str | Path] = None,
 ) -> FusionDataset:
-    """Align manifest metadata with temporal_features.json and optional NPZ FFT cues."""
+    """Align manifest metadata with temporal_features.json and optional spatial/FFT cues."""
     df = load_manifest(manifest_path)
     with open(features_json, encoding="utf-8") as f:
         diag = json.load(f)
@@ -117,6 +118,14 @@ def build_fusion_dataset(
     }
     if all_have_crops and len(fft_rows) == len(rows):
         blocks["fft"] = np.asarray(fft_rows, dtype=np.float64)
+    if clip_results_csv is not None and Path(clip_results_csv).exists():
+        cdf = pd.read_csv(clip_results_csv)
+        if "clip_id" in cdf.columns and "Effort_FFPP_ICML25_Raw" in cdf.columns:
+            eff_map = dict(zip(cdf["clip_id"].astype(str), cdf["Effort_FFPP_ICML25_Raw"]))
+            if all(r["clip_id"] in eff_map for r in rows):
+                eff_vals = np.array([float(eff_map[r["clip_id"]]) for r in rows], dtype=np.float64)
+                if np.all(np.isfinite(eff_vals)):
+                    blocks["effort"] = eff_vals[:, None]
     return FusionDataset(
         meta=meta, y=(meta["label"] == "fake").astype(int).to_numpy(),
         groups=meta["speaker_id"].astype(str).to_numpy(), blocks=blocks,
@@ -185,9 +194,11 @@ def run_fusion_benchmark(
     out_dir = Path(output_dir) if output_dir else root / "outputs"
     out_dir.mkdir(parents=True, exist_ok=True)
     feat_path = Path(features_json) if features_json else root / "outputs/temporal_features.json"
+    clip_csv = feat_path.parent / "clip_level_results.csv"
 
     ds = build_fusion_dataset(
-        manifest_path, feat_path, root / "crops" if include_fft else None, include_fft=include_fft
+        manifest_path, feat_path, root / "crops" if include_fft else None,
+        include_fft=include_fft, clip_results_csv=clip_csv if clip_csv.exists() else None,
     )
     oof_df, summary_rows = ds.meta.copy(), []
     n_spk = int(len(np.unique(ds.groups)))
@@ -209,6 +220,11 @@ def run_fusion_benchmark(
         ("D3_Dynamics_CV", ds.blocks["d3"]),
         ("Fusion_Temporal_CV", np.hstack([ds.blocks["restrav"], ds.blocks["d3"]])),
     ]
+    if "effort" in ds.blocks:
+        st_2d = np.hstack([ds.d3_volatility[:, None], ds.blocks["effort"]])
+        st_7d = np.hstack([ds.blocks["d3"], ds.blocks["effort"]])
+        ablations.append(("Fusion_SpatioTemporal_2D_CV", st_2d))
+        ablations.append(("Fusion_SpatioTemporal_7D_CV", st_7d))
     if "fft" in ds.blocks:
         full_x = np.hstack([ds.blocks["restrav"], ds.blocks["d3"], ds.blocks["fft"]])
         ablations.append(("Fusion_Full_FFT_CV", full_x))
