@@ -31,13 +31,13 @@ swe599 fuse --manifest data/manifest.csv --data-dir scratch --features-json resu
 swe599/
 ├── .github/workflows/ci.yml   # Automated linting (ruff) & unit tests (pytest)
 ├── docs/                      # SWE 573 SRS, Design & UML/Mermaid diagrams, User Scenarios, Mockups
-├── reports/                   # Work Plan, Progress Report, Final Report (LaTeX + PDF), A0 Poster
+├── reports/                   # Work Plan, Progress Report, Final Report + Turnitin PDF, A0 Poster PDF
 ├── data/                      # manifest.csv, manifest.folds.csv, video_sources.csv (no binaries)
 ├── results/v4_roi_results/    # Final verified 83-clip benchmark CSVs, folds, and 300 DPI figures
 ├── src/swe599_avatar/         # Modular Python package (ingestion, preprocessing, detectors, fusion, evaluation)
 ├── app/                       # 2-Tab interactive Gradio demo interface (FR-7)
 ├── notebooks/                 # Thin Google Colab GPU runner notebooks
-└── tests/                     # Fast CPU unit tests (38 tests)
+└── tests/                     # Fast CPU unit tests (39 tests)
 ```
 
 ## Colab + Google Drive + GitHub Workflow

@@ -22,7 +22,7 @@ This document specifies the functional and non-functional requirements for an en
 | **FR-4** | Speaker-Disjoint Fusion & Evaluation | The system shall combine temporal and spatial cues (`D3` 6-D dynamics, `ReStraV`-based 22-D features, `Effort` FF++ score, and optional FFT/pixel cues) using **5-fold speaker-disjoint `GroupKFold`** (`data/manifest.folds.csv`) so no speaker leaks across train and test folds. | Must | Implemented (LR, MLP, RF across 6 feature sets) |
 | **FR-5** | Robustness Evaluation | The system should evaluate detector degradation under controlled re-encoding (e.g., H.264 CRF levels) and resolution downscaling. | Should | Deferred to Future Work |
 | **FR-6** | Evaluation & Artifact Logging | The system shall compute Accuracy, Precision, Recall, F1 (at fixed `0.50` threshold), ROC-AUC, speaker-clustered bootstrap intervals, and per-clip latency, exporting reproducible CSV summaries and 300 DPI figures. | Must | Implemented (`results/v4_roi_results/`) |
-| **FR-7** | Interactive Demo Interface | The system shall provide a 2-tab Gradio web UI: (1) a 1:1 Real vs. AI Twin challenge with Paired Twin Reveal, and (2) a forensic analysis view accepting preset or uploaded MP4 clips and displaying a face preview strip, detector comparison table, and 32-frame temporal diagnostics plot. | Must | Implemented (`app/demo.py`) |
+| **FR-7** | Interactive Demo Interface | The system shall provide a 2-tab Gradio web UI: (1) a 1:1 Real vs. AI Twin challenge across all 31 speakers (62 clips) with `Speaker 1–31` selectors, `Fusion · 2D RF` / `7D RF` comparison, and Paired Twin Reveal, and (2) a 5-stage live streaming forensic pipeline accepting playable preset MP4s, uploads, or webcam recordings on GPU or local CPU. | Must | Implemented (`app/demo.py`) |
 
 ## 4. Non-Functional Requirements
 | ID | Category | Specification | Verification |
@@ -30,10 +30,10 @@ This document specifies the functional and non-functional requirements for an en
 | **NFR-1** | Modularity & Extensibility | Adding a new detector shall require implementing only the `BaseDetector` interface without modifying preprocessing or evaluation modules. | All detectors share the same cropping & evaluation pipeline. |
 | **NFR-2** | Resource Efficiency (T4 GPU) | All inference and feature extraction stages shall run within NVIDIA Tesla T4 (16 GB VRAM) and standard Colab RAM limits using sequential model loading and explicit cleanup. | Verified end-to-end on Colab T4 (`notebooks/colab_runner.ipynb`). |
 | **NFR-3** | Reproducibility | Preprocessing crops, speaker-disjoint folds (`data/manifest.folds.csv`), random seeds, and tabular outputs shall be deterministic and replayable locally without a GPU. | Saved folds and features verified locally for LR and RF. |
-| **NFR-4** | CI/CD & Testability | Core Python modules and demo helpers shall pass automated `ruff` linting and CPU-based `pytest` unit tests via GitHub Actions on every push and Pull Request. | `.github/workflows/ci.yml` runs `ruff check src tests app` and `pytest -q` (38 tests). |
+| **NFR-4** | CI/CD & Testability | Core Python modules and demo helpers shall pass automated `ruff` linting and CPU-based `pytest` unit tests via GitHub Actions on every push and Pull Request. | `.github/workflows/ci.yml` runs `ruff check src tests app` and `pytest -q` (39 tests). |
 | **NFR-5** | Ethical Data Handling | Only publicly available video sources (documented in `data/video_sources.csv`) shall be used; binary videos, crops, and model weights shall remain outside GitHub. | 41 public YouTube links documented; repository holds metadata and lightweight results only. |
 
 ## 5. External Interface Requirements
 - **CLI Interface (`swe599`):** Subcommands `manifest-stats`, `ingest`, `preprocess`, `evaluate`, `fuse`, `plot`, and `run-all`.
 - **Storage Boundary:** Code, manifest, source metadata, documentation, and lightweight CSV/PDF/PNG results live in GitHub; binary `.mp4` clips, `.npz` crops, and `.pth` weights live in Google Drive (`MyDrive/swe599_data/`).
-- **Web Demo UI:** Browser-accessible Gradio app (`app/demo.py`) runnable locally (cached T4 diagnostics) or on Colab T4 (`--share` for live upload inference).
+- **Web Demo UI:** Browser-accessible Gradio app (`app/demo.py`) runnable locally (cached Tab 1 + live 5-stage CPU streaming Tab 2) or on Colab T4 (`--share`).
