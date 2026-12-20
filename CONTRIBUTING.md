@@ -15,7 +15,7 @@ This repository follows structured software engineering practices aligned with B
 ## Code Quality & Testing
 Before opening a PR, run locally:
 ```bash
-ruff check src tests
+ruff check src tests app
 pytest -q
 ```
 All detector and preprocessing unit tests must run on CPU using lightweight synthetic tensors so GitHub Actions CI remains fast and deterministic.

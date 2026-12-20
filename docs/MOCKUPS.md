@@ -1,46 +1,78 @@
 # Interactive Demo UI Mockups (FR-7)
 
-Target framework: **Gradio** (`app/demo.py`) — deployable locally or via Google Colab T4 public share link for the mandatory physical Poster & Demo session.
+**Framework:** Gradio (`app/demo.py`) — runs locally in offline cached T4 diagnostics mode or on Google Colab T4 (`--share`) for live custom MP4 inference during the poster & demo session.
 
-## 1. Main Analysis Screen Wireframe
+---
+
+## 1. Tab 1 — `🎯 Can YOU Beat the Detector?` (1:1 Twin Challenge)
 
 ```text
 +------------------------------------------------------------------------------+
-|  SWE 599: Commercial AI Avatar Deepfake Detector (2025 SOTA Forensics)       |
-|  Compare Legacy Face-Swap Models vs. D3 (ICCV'25), ReStraV (NeurIPS'25)      |
+|  SWE 599 — Commercial AI Avatar Forensics Demo                               |
+|  Compare your guess with the detector. Scores >= 0.50 indicate an avatar.    |
 +------------------------------------------------------------------------------+
-|                                       |                                      |
-|  [ 1. INPUT VIDEO ]                   |  [ 3. DETECTION VERDICT ]            |
-|  +---------------------------------+  |  +--------------------------------+  |
-|  |   Drop MP4 Video Here (5-20s)   |  |  |  VERDICT: AI AVATAR (87.4%)    |  |
-|  |         or Click to Browse      |  |  |  Confidence: High | Time: 2.1s |  |
-|  +---------------------------------+  |  +--------------------------------+  |
-|                                       |                                      |
-|  Quick Samples:                       |  [ 4. MODEL COMPARISON TABLE ]       |
-|  [Real: Speaker A] [HeyGen Avatar V]  |  Model             | Family | P(Fake)|
-|  [Synthesia]       [VEED AI]          |  ------------------+--------+------- |
-|                                       |  SigLIP2_2D        | Legacy |  0.02  |
-|  Options:                             |  VideoMAE_B        | Legacy |  0.06  |
-|  [x] Run Legacy Baselines (2024)      |  D3 (ICCV'25)      | 2025   |  0.81  |
-|  [x] Run 2025 SOTA (D3 + ReStraV)     |  ReStraV (NeurIPS) | 2025   |  0.86  |
-|                                       |  Avatar Fusion     | Ours   |  0.87  |
-|  [ ======= ANALYZE VIDEO ======= ]    |                                      |
-|                                       |                                      |
-|  [ 2. MTCNN FACE PREVIEW (224x224) ]  |  [ 5. TEMPORAL DIAGNOSTICS PLOT ]    |
-|  +-------+ +-------+ +-------+        |  Curvature / 2nd-Order Acceleration  |
-|  | f_01  | | f_16  | | f_32  |        |  1.0 |    /\      /\                 |
-|  +-------+ +-------+ +-------+        |  0.5 | /\/  \  /\/  \___  (Clip)     |
-|  Face Capture: 32/32 frames (100%)    |  0.0 +---------------------> Frame   |
-+------------------------------------------------------------------------------+
+|  [ 🎯 Can YOU Beat the Detector? ]  [ 🔬 Live Forensic Pipeline ]            |
++--------------------------------------+---------------------------------------+
+|  Mystery Clip (448x448 face crop)    |  Result Banner                        |
+|  +--------------------------------+  |  ✅ You got it right!                 |
+|  |   Silent face-cropped MP4      |  |  - Ground Truth: Real Human (v09_a)   |
+|  |   (no YouTube text spoilers)   |  |  - 7D RF (held-out): Real (0.416)     |
+|  +--------------------------------+  |  - D3 Volatility: 0.478               |
+|                                      |                                       |
+|  [👤 Real Human] [🤖 AI Avatar]      |  Detector Comparison Table            |
+|  [🎲 Next Clip]                      |  Detector         | Score | Thr | Call|
+|                                      |  -----------------+-------+-----+-----|
+|  👯 Paired Twin (Same Speaker)       |  Fusion · 7D RF   | 0.416 | 0.5 | Real|
+|  +--------------------------------+  |  Fusion · 2D LR   | 0.452 | 0.5 | Real|
+|  |   Revealed twin clip (v07)     |  |  D3 Avatar        | 0.323 | 0.5 | Real|
+|  +--------------------------------+  |  Effort FF++      | 0.294 | 0.5 | Real|
+|                                      |  ReStraV          | 0.521 | 0.5 | AI  |
+|                                      |  VideoMAE / SigLIP| ...   | 0.5 | Real|
+|                                      |                                       |
+|                                      |  32-Frame Temporal Forensics Plot     |
+|                                      |  [D3 2nd-Order Accel] [ReStraV Angle] |
++--------------------------------------+---------------------------------------+
 ```
 
-## 2. UI State Flow
+---
+
+## 2. Tab 2 — `🔬 Live Forensic Pipeline` (Presets & Upload)
+
+```text
++--------------------------------------+---------------------------------------+
+|  Preset MP4 Dropdown                 |  Cached / Live Verdict Summary        |
+|  [ [FAKE - HeyGen] Speaker (v01) v ] |  Cached 7D RF · Real Human (0.133)    |
+|                                      |                                       |
+|  Or Upload Custom MP4 (optional)     |  Model Predictions Table              |
+|  +--------------------------------+  |  Detector         | Score | Thr | Call|
+|  |   Drop MP4 or Click to Browse  |  |  -----------------+-------+-----+-----|
+|  +--------------------------------+  |  ...                                  |
+|                                      |                                       |
+|  [x] Use cached T4 diagnostics       |  Temporal Trajectory Diagnostics Plot |
+|  [ 🔍 Analyze Video ]                |  [D3 2nd-Order Accel] [ReStraV Angle] |
+|                                      |                                       |
+|  Face Preview Strip (4 Frames)       |  Forensic JSON Report                 |
+|  [f1] [f2] [f3] [f4]                 |  { "clip_id": ..., "scores": {...} }  |
++--------------------------------------+---------------------------------------+
+```
+
+---
+
+## 3. UI State Flow
 
 ```mermaid
 flowchart LR
-    Idle["Idle / Sample Selected"] --> Upload["Video Uploaded (MP4)"]
-    Upload --> FaceCheck{"MTCNN Face Found?"}
-    FaceCheck -- No --> Error["Show Friendly Warning: No Frontal Face Detected"]
-    FaceCheck -- Yes --> Run["Run Selected Detectors (T4 GPU)"]
-    Run --> Results["Display Verdict + Table + Curvature Plot"]
+    Start["Select Tab"] --> T1["Tab 1: Twin Challenge"]
+    Start --> T2["Tab 2: Forensic Pipeline"]
+
+    T1 --> Guess["User guesses Real / AI Avatar"]
+    Guess --> Reveal["Show Ground Truth + Held-Out Scores + Temporal Plot + Twin Clip"]
+
+    T2 --> Mode{"Cached mode & preset?"}
+    Mode -- Yes --> Lookup["Read v4_roi_results CSV/JSON + 4-frame preview strip"]
+    Mode -- No --> Deps{"GPU/ML deps installed?"}
+    Deps -- No --> Warn["Show friendly local-CPU warning & suggest cached mode or Colab T4"]
+    Deps -- Yes --> Live["MTCNN -> D3 + ReStraV + Effort FF++ -> 7D RF Fusion"]
+    Lookup --> Render["Render Verdict + Table + Temporal Plot + JSON"]
+    Live --> Render
 ```

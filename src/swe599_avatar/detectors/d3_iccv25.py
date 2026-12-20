@@ -36,8 +36,9 @@ def compute_d3_features(embeddings: np.ndarray) -> Dict[str, Any]:
     delta1 = np.diff(z, axis=0)  # (T-1, D)
     first_order_l2 = np.linalg.norm(delta1, axis=1)  # (T-1,)
 
-    # Second-order central difference of scalar displacements (acceleration)
+    # Differences between consecutive L2 distances.
     second_order_scalar = np.diff(first_order_l2)  # (T-2,)
+    # Population std (divisor T-2). Zig-HS/D3 uses torch.std (divisor T-3).
     volatility = float(np.std(second_order_scalar))
 
     # Vector second-order difference ||z_{t+2} - 2 z_{t+1} + z_t||_2
@@ -62,7 +63,7 @@ def compute_d3_features(embeddings: np.ndarray) -> Dict[str, Any]:
 
 
 class D3Detector(BaseDetector):
-    """Training-free ICCV 2025 D3 detector over a frozen CLIP visual backbone."""
+    """D3 adaptation using projected CLIP image features and two score directions."""
 
     name = "D3_ICCV25"
     family = "2025_SOTA"
@@ -104,6 +105,7 @@ class D3Detector(BaseDetector):
         pil_frames = [Image.fromarray(f) for f in frames]
         inputs = self._processor(images=pil_frames, return_tensors="pt").to(self._device)
         with torch.no_grad():
+            # Zig-HS/D3 takes the pooled vision output before this projection.
             feats = self._model.get_image_features(**inputs)
             if hasattr(feats, "pooler_output"):
                 feats = feats.pooler_output
@@ -117,11 +119,11 @@ class D3Detector(BaseDetector):
 
         volatility = feats["volatility"]
         if self.polarity == "avatar":
-            # Talking-head avatar hypothesis: elevated latent jitter => more likely AI.
+            # The pilot avatars had higher mean volatility than the real clips.
             raw_score = volatility
             fake_prob = float(volatility / (1.0 + volatility))
         else:
-            # Original ICCV'25 T2V assumption: overly smoothed motion => more likely AI.
+            # The original D3 direction ranks lower volatility as more likely fake.
             raw_score = -volatility
             fake_prob = float(1.0 / (1.0 + volatility))
         return DetectorResult(
