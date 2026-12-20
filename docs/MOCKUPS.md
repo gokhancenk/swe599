@@ -1,10 +1,10 @@
 # Interactive Demo UI Mockups (FR-7)
 
-**Framework:** Gradio (`app/demo.py`) — runs locally in offline cached T4 diagnostics mode or on Google Colab T4 (`--share`) for live custom MP4 inference during the poster & demo session.
+**Framework:** Gradio (`app/demo.py`) — runs locally on CPU (offline once model weights are cached) or on Google Colab T4 (`--share`) during the poster & demo session.
 
 ---
 
-## 1. Tab 1 — `🎯 Can YOU Beat the Detector?` (1:1 Twin Challenge)
+## 1. Tab 1 — `🎯 Can YOU Beat the Detector?` (31-Speaker 1:1 Twin Challenge)
 
 ```text
 +------------------------------------------------------------------------------+
@@ -12,23 +12,22 @@
 |  Compare your guess with the detector. Scores >= 0.50 indicate an avatar.    |
 +------------------------------------------------------------------------------+
 |  [ 🎯 Can YOU Beat the Detector? ]  [ 🔬 Live Forensic Pipeline ]            |
+|  Pick a speaker (1–31) — 50/50 Real or AI Twin:                              |
+|  [Speaker 1] [Speaker 2] ... [Speaker 8]  ...  [Speaker 31]                  |
 +--------------------------------------+---------------------------------------+
 |  Mystery Clip (448x448 face crop)    |  Result Banner                        |
 |  +--------------------------------+  |  ✅ You got it right!                 |
 |  |   Silent face-cropped MP4      |  |  - Ground Truth: Real Human (v09_a)   |
-|  |   (no YouTube text spoilers)   |  |  - 7D RF (held-out): Real (0.416)     |
-|  +--------------------------------+  |  - D3 Volatility: 0.478               |
-|                                      |                                       |
-|  [👤 Real Human] [🤖 AI Avatar]      |  Detector Comparison Table            |
-|  [🎲 Next Clip]                      |  Detector         | Score | Thr | Call|
-|                                      |  -----------------+-------+-----+-----|
-|  👯 Paired Twin (Same Speaker)       |  Fusion · 7D RF   | 0.416 | 0.5 | Real|
+|  |   (no YouTube text spoilers)   |  |  - D3 Volatility: 0.478               |
+|  +--------------------------------+  |                                       |
+|                                      |  Detector Comparison Table            |
+|  [👤 Real Human] [🤖 AI Avatar]      |  Detector         | Score | Thr | Call|
+|  [🎲 Random Speaker]                 |  -----------------+-------+-----+-----|
+|                                      |  Fusion · 2D RF   | 0.436 | 0.5 | Real|
+|  👯 Paired Twin (Same Speaker)       |  Fusion · 7D RF   | 0.417 | 0.5 | Real|
 |  +--------------------------------+  |  Fusion · 2D LR   | 0.452 | 0.5 | Real|
-|  |   Revealed twin clip (v07)     |  |  D3 Avatar        | 0.323 | 0.5 | Real|
-|  +--------------------------------+  |  Effort FF++      | 0.294 | 0.5 | Real|
-|                                      |  ReStraV          | 0.521 | 0.5 | AI  |
-|                                      |  VideoMAE / SigLIP| ...   | 0.5 | Real|
-|                                      |                                       |
+|  |   Revealed twin clip (v07)     |  |  D3 / Effort / RS | ...   | 0.5 | ... |
+|  +--------------------------------+  |                                       |
 |                                      |  32-Frame Temporal Forensics Plot     |
 |                                      |  [D3 2nd-Order Accel] [ReStraV Angle] |
 +--------------------------------------+---------------------------------------+
@@ -36,23 +35,27 @@
 
 ---
 
-## 2. Tab 2 — `🔬 Live Forensic Pipeline` (Presets & Upload)
+## 2. Tab 2 — `🔬 Live Forensic Pipeline` (5-Stage Streaming Analysis)
 
 ```text
 +--------------------------------------+---------------------------------------+
-|  Preset MP4 Dropdown                 |  Cached / Live Verdict Summary        |
-|  [ [FAKE - HeyGen] Speaker (v01) v ] |  Cached 7D RF · Real Human (0.133)    |
-|                                      |                                       |
-|  Or Upload Custom MP4 (optional)     |  Model Predictions Table              |
-|  +--------------------------------+  |  Detector         | Score | Thr | Call|
-|  |   Drop MP4 or Click to Browse  |  |  -----------------+-------+-----+-----|
-|  +--------------------------------+  |  ...                                  |
-|                                      |                                       |
-|  [x] Use cached T4 diagnostics       |  Temporal Trajectory Diagnostics Plot |
-|  [ 🔍 Analyze Video ]                |  [D3 2nd-Order Accel] [ReStraV Angle] |
-|                                      |                                       |
-|  Face Preview Strip (4 Frames)       |  Forensic JSON Report                 |
-|  [f1] [f2] [f3] [f4]                 |  { "clip_id": ..., "scores": {...} }  |
+|  Preset MP4 Dropdown / Custom Upload |  Live 5-Stage Progress Checklist      |
+|  [ [FAKE - HeyGen] Speaker (v07) v ] |  ✅ 1. MTCNN face cropping            |
+|                                      |  ✅ 2. D3 temporal acceleration       |
+|  1. Input Video (Playable / Upload / |  ✅ 3. ReStraV-based curvature        |
+|     Webcam Recording)                |  ✅ 4. Effort FF++ spatial SVD        |
+|  +--------------------------------+  |  ✅ 5. Spatio-Temporal Fusion         |
+|  |   Playable MP4 or Webcam Clip  |  |                                       |
+|  +--------------------------------+  |  4. Model Predictions Table           |
+|  [ 🔍 Run Live Pipeline ]            |  Detector         | Score | Thr | Call|
+|                                      |  -----------------+-------+-----+-----|
+|  2. MTCNN Cropped Face Video (32f)   |  Fusion · 2D RF   | ...   | 0.5 | ... |
+|  +--------------------------------+  |  Fusion · 7D RF   | ...   | 0.5 | ... |
+|  |   Stabilized 224x224 Face MP4  |  |  D3 / Effort / RS | ...   | 0.5 | ... |
+|  +--------------------------------+  |                                       |
+|                                      |  5. Temporal Trajectory Diagnostics   |
+|  3. MTCNN 4-Frame Face Strip         |  [D3 2nd-Order Accel] [ReStraV Angle] |
+|  [f1] [f2] [f3] [f4]                 |                                       |
 +--------------------------------------+---------------------------------------+
 ```
 
@@ -62,17 +65,17 @@
 
 ```mermaid
 flowchart LR
-    Start["Select Tab"] --> T1["Tab 1: Twin Challenge"]
-    Start --> T2["Tab 2: Forensic Pipeline"]
+    Start["Select Tab"] --> T1["Tab 1: 31-Speaker Twin Challenge"]
+    Start --> T2["Tab 2: Live 5-Stage Forensic Pipeline"]
 
-    T1 --> Guess["User guesses Real / AI Avatar"]
-    Guess --> Reveal["Show Ground Truth + Held-Out Scores + Temporal Plot + Twin Clip"]
+    T1 --> Pick["Click Speaker 1–31 (50/50) or Random Unseen Speaker"]
+    Pick --> Guess["Guess Real Human / AI Avatar"]
+    Guess --> Reveal["Show Ground Truth + 8-Model Table + Temporal Plot + Twin Clip"]
 
-    T2 --> Mode{"Cached mode & preset?"}
-    Mode -- Yes --> Lookup["Read v4_roi_results CSV/JSON + 4-frame preview strip"]
-    Mode -- No --> Deps{"GPU/ML deps installed?"}
-    Deps -- No --> Warn["Show friendly local-CPU warning & suggest cached mode or Colab T4"]
-    Deps -- Yes --> Live["MTCNN -> D3 + ReStraV + Effort FF++ -> 7D RF Fusion"]
-    Lookup --> Render["Render Verdict + Table + Temporal Plot + JSON"]
-    Live --> Render
+    T2 --> Input["Select Playable Preset MP4 or Upload / Record Webcam"]
+    Input --> S1["Stage 1: MTCNN -> Stream Cropped Face Video + 4-Frame Strip"]
+    S1 --> S2["Stage 2: D3 -> Stream D3 Score & Acceleration Curve"]
+    S2 --> S3["Stage 3: ReStraV -> Stream Curvature Score & Turning-Angle Curve"]
+    S3 --> S4["Stage 4: Effort FF++ -> Stream Spatial Face Score"]
+    S4 --> S5["Stage 5: Fusion (2D RF, 7D RF, 2D LR) -> Final Complete Table"]
 ```

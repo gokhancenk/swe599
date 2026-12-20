@@ -42,11 +42,12 @@
 
 ## UC-5: Live Poster Session Interactive Demo (FR-7)
 - **Actor:** Poster Session Visitor / Faculty Evaluator
-- **Precondition:** Gradio app (`app/demo.py`) is launched locally (cached T4 diagnostics, works offline) or on Google Colab T4 (`--share` for live custom uploads).
+- **Precondition:** Gradio app (`app/demo.py`) is launched locally (works offline once weights are cached) or on Google Colab T4 (`--share`).
 - **Main Flow — Tab 1 (*Can YOU Beat the Detector?*):**
-  1. Visitor watches a clean `448x448` face-cropped mystery clip (no YouTube text or model spoilers) and clicks **Real Human** or **AI Avatar**.
-  2. App reveals the ground truth, held-out speaker 7D RF verdict, a multi-detector comparison table, 32-frame D3 & ReStraV plots, and the **Paired Twin** clip of the same speaker.
+  1. Visitor clicks any **`Speaker 1–31`** button (serving Real or AI Twin with 50/50 probability) or **`Random Speaker`** (non-repeating cycle across all 31 speakers / 62 clips).
+  2. Visitor watches the clean `448x448` face-cropped clip and clicks **Real Human** or **AI Avatar**.
+  3. App reveals the ground truth, detector comparison table (`Fusion · 2D RF`, `7D RF`, `2D LR`, `D3`, `Effort FF++`, `ReStraV`, `VideoMAE-B`, `SigLIP2`), 32-frame temporal plots, and the **Paired Twin** clip of the same speaker.
 - **Main Flow — Tab 2 (*Live Forensic Pipeline*):**
-  1. Visitor picks a labeled preset clip (instant cached mode) or uploads a custom MP4 clip (live T4 mode).
-  2. App displays a 4-frame face preview strip, detector verdict & comparison table, temporal trajectory plots, and structured forensic JSON output.
-- **Exception Flow:** If live inference is requested on a CPU-only laptop without PyTorch/CUDA dependencies, the UI shows a friendly warning explaining how to use cached mode locally or Colab T4 for live uploads.
+  1. Visitor selects a playable preset MP4 from the dropdown or uploads a custom MP4 / webcam recording and clicks **Run Live Pipeline**.
+  2. UI streams 5 stages live on screen: **1. MTCNN 32-frame cropped face video + 4-frame strip → 2. D3 curve → 3. ReStraV curve → 4. Effort FF++ → 5. Fusion (`2D RF`, `7D RF`, `2D LR`)**.
+- **Exception Flow:** If ML dependencies (`torch`, `transformers`, `facenet-pytorch`) are missing, the UI displays a clear installation message rather than crashing.
