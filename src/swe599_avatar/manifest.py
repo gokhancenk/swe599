@@ -23,6 +23,18 @@ VALID_LABELS = {"real", "fake"}
 VALID_ROIS = {"full", "left", "right", "top", "bottom"}
 
 
+def parse_roi_box(value: str) -> tuple[float, float, float, float]:
+    """Parse normalized left, top, right and bottom bounds."""
+    try:
+        prefix, *parts = value.split(":")
+        x0, y0, x1, y1 = map(float, parts)
+        if prefix == "box" and 0 <= x0 < x1 <= 1 and 0 <= y0 < y1 <= 1:
+            return x0, y0, x1, y1
+    except ValueError:
+        pass
+    raise ValueError(f"Invalid roi_crop: {value}")
+
+
 @dataclass(frozen=True)
 class ManifestSummary:
     total_clips: int
@@ -49,8 +61,8 @@ def load_manifest(path: str | Path) -> pd.DataFrame:
         raise ValueError(f"Invalid label values: {sorted(bad_labels)}")
 
     bad_rois = set(df["roi_crop"].astype(str).str.lower()) - VALID_ROIS
-    if bad_rois:
-        raise ValueError(f"Invalid roi_crop values: {sorted(bad_rois)}")
+    for roi in bad_rois:
+        parse_roi_box(roi)
 
     if (df["end_sec"] <= df["start_sec"]).any():
         bad_ids = df.loc[df["end_sec"] <= df["start_sec"], "clip_id"].tolist()
