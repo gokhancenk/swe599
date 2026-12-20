@@ -104,3 +104,30 @@ def test_fusion_benchmark_and_cli_export_ablations_and_polarities(tmp_path: Path
     bad_json.write_text("{}", encoding="utf-8")
     with pytest.raises(ValueError):
         build_fusion_dataset(manifest, bad_json)
+
+
+def test_rf_balances_loss_after_uniform_bootstrap():
+    from swe599_avatar.fusion import make_classifier
+
+    X = np.ones((10, 2))
+    y = np.array([0] * 8 + [1] * 2)
+    model = make_classifier("rf", random_state=42).fit(X, y)
+    # A constant feature gives one leaf. Its probability uses the weighted draw counts.
+    expected = []
+    for seed in np.random.RandomState(42).randint(2**31 - 1, size=100):
+        positives = y[np.random.RandomState(seed).randint(10, size=10)].sum()
+        expected.append(4 * positives / (10 + 3 * positives))
+    assert model.predict_proba(X[:1])[0, 1] == pytest.approx(np.mean(expected))
+
+
+def test_recorded_folds_replay_and_reject_leakage():
+    groups = np.repeat(["a", "b", "c"], 2)
+    labels = np.tile([0, 1], 3)
+    folds = np.repeat([2, 0, 1], 2)
+    args = (labels[:, None], labels, groups)
+    _, replay = run_speaker_disjoint_cv(*args, n_splits=3, recorded_folds=folds)
+    np.testing.assert_array_equal(replay, folds)
+    with pytest.raises(ValueError, match="fold IDs"):
+        run_speaker_disjoint_cv(*args, n_splits=3, recorded_folds=folds - 1)
+    with pytest.raises(RuntimeError, match="leakage"):
+        run_speaker_disjoint_cv(*args, n_splits=3, recorded_folds=np.tile([0, 1, 2], 2))

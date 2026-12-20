@@ -33,3 +33,8 @@ raw_videos/
 *.log
 tmp/
 scratch/
+
+# Per-clip face caches and full-resolution verification sheets stay local
+*.npz
+results/*/mtcnn_verification_grid.png
+results/*/temporal_32_grid.png
