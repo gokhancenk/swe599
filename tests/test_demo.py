@@ -91,3 +91,24 @@ def test_live_fusion_training_excludes_preset_fold(tmp_path):
     rows.loc[:1, "label"] = ["fake", "real"]
     rows.to_csv(tmp_path / "clip_level_results.csv", index=False)
     assert mod.predict_fusion(tmp_path, diag["c"], 0.2, "a") == score
+
+
+def test_speaker_picker_and_no_repeat_cycle(tmp_path: Path):
+    mod = _load_demo_module()
+    pairs = [("r1", "f1"), ("r2", "f2"), ("r3", "f3")]
+    bank = {}
+    for idx, (rc, fc) in enumerate(pairs, 1):
+        for cid, twin, lbl in ((rc, fc, "real"), (fc, rc, "fake")):
+            vp = tmp_path / f"{cid}.mp4"
+            vp.write_bytes(b"mp4")
+            bank[cid] = mod.DemoClip(cid, f"S{idx}", f"Spk {idx}", lbl, "Gen", twin, vp, {}, {}, {})
+
+    cid, seen, vid, msg, *_ = mod.pick_speaker_clip(1, pairs, bank, [])
+    assert cid in ("r2", "f2") and seen == [1] and vid and "Speaker 2" in msg
+
+    visited_pairs = {1}
+    for _ in range(2):
+        cid, seen, *_ = mod.pick_next_unseen_speaker(pairs, bank, seen)
+        pair_idx = next(i for i, p in enumerate(pairs) if cid in p)
+        visited_pairs.add(pair_idx)
+    assert visited_pairs == {0, 1, 2}

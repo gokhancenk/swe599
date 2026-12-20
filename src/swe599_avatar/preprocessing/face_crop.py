@@ -200,7 +200,12 @@ class MTCNNVideoExtractor:
             from facenet_pytorch import MTCNN
 
             dev = self._device or ("cuda" if torch.cuda.is_available() else "cpu")
-            self._mtcnn = MTCNN(keep_all=True, device=dev, post_process=False)
+            orig_load = torch.load
+            torch.load = lambda *a, **kw: orig_load(*a, **{**kw, "weights_only": False})
+            try:
+                self._mtcnn = MTCNN(keep_all=True, device=dev, post_process=False)
+            finally:
+                torch.load = orig_load
         pil = Image.fromarray(frame_rgb)
         scale = min(1.0, self.cfg.mtcnn_max_dim / max(pil.size))
         det = pil.resize((int(pil.width * scale), int(pil.height * scale))) if scale < 1.0 else pil
