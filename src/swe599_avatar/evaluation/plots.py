@@ -41,7 +41,10 @@ def plot_roc_curves(
 
     if fusion_oof is not None and "label" in fusion_oof.columns:
         fy = (fusion_oof["label"] == "fake").astype(int).to_numpy()
-        for col in [c for c in fusion_oof.columns if c.startswith("Fusion_Temporal_")]:
+        for col in [
+            c for c in fusion_oof.columns
+            if c.startswith(("Fusion_Temporal_", "Fusion_SpatioTemporal_"))
+        ]:
             scores = fusion_oof[col].to_numpy(dtype=float)
             if np.all(np.isfinite(scores)) and len(np.unique(fy)) == 2:
                 fpr, tpr, _ = roc_curve(fy, scores)
@@ -71,7 +74,11 @@ def plot_model_comparison(
     _style()
     frames = [bench_df[["Model", "ROC_AUC", "F1@0.50"]].copy()]
     if fusion_df is not None and not fusion_df.empty:
-        sub = fusion_df[fusion_df["Model"].str.contains("Fusion_Temporal|ReStraV_22D", na=False)]
+        sub = fusion_df[
+            fusion_df["Model"].str.contains(
+                "Fusion_SpatioTemporal|Fusion_Temporal|ReStraV_22D", na=False
+            )
+        ]
         if not sub.empty:
             frames.append(sub[["Model", "ROC_AUC", "F1@0.50"]].copy())
     df = pd.concat(frames, ignore_index=True).drop_duplicates("Model")

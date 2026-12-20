@@ -76,11 +76,23 @@ def test_fusion_benchmark_and_cli_export_ablations_and_polarities(tmp_path: Path
     out_dir.mkdir(parents=True, exist_ok=True)
     feat_file = out_dir / "temporal_features.json"
     feat_file.write_text(json.dumps(diag), encoding="utf-8")
+    clip_rows = [
+        f"c{i}_{lbl},{0.15 if lbl == 'real' else 0.85}"
+        for i in range(1, 7) for lbl in ("real", "fake")
+    ]
+    (out_dir / "clip_level_results.csv").write_text(
+        "clip_id,Effort_FFPP_ICML25_Raw\n" + "\n".join(clip_rows) + "\n", encoding="utf-8"
+    )
 
     summary, oof = run_fusion_benchmark(manifest, data_dir, n_splits=5, classifier="logreg")
     models = set(summary["Model"])
     assert {"D3_ZeroShot_t2v", "D3_ZeroShot_avatar", "ReStraV_ZeroShot"}.issubset(models)
-    assert {"Fusion_Temporal_CV_logreg", "Fusion_Full_FFT_CV_logreg"}.issubset(models)
+    assert {
+        "Fusion_Temporal_CV_logreg",
+        "Fusion_SpatioTemporal_2D_CV_logreg",
+        "Fusion_SpatioTemporal_7D_CV_logreg",
+        "Fusion_Full_FFT_CV_logreg",
+    }.issubset(models)
     auc_map = dict(zip(summary["Model"], summary["ROC_AUC"]))
     assert auc_map["D3_ZeroShot_avatar"] > auc_map["D3_ZeroShot_t2v"]
     assert len(oof) == 12 and (out_dir / "fusion_summary.csv").exists()
