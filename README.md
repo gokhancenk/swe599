@@ -1,12 +1,14 @@
 # SWE 599 — Detection of Commercial AI Avatars
 
 > **Boğaziçi University — M.S. in Software Engineering (Fall 2026)**  
-> **Student:** Gökhan Cenk Aydın (2024719132) · **Advisor:** Prof. Berk Gökberk
+> **Student:** Gökhan Cenk Aydın (2024719132) · **Advisor:** Assist. Prof. Dr. Berk Gökberk
 
 A modular, reproducible deepfake forensic evaluation and detection system focused on **modern commercial AI avatars** (digital twins from HeyGen, Synthesia, VEED AI, Creatify Aurora, Seedance, Higgsfield, etc.).
 
 ## Benchmark
 The final manifest contains **83 clips (43 avatars and 40 real clips)** from 31 identity-matched speakers. All clips participate in the same evaluation. Each speaker belongs to one of five folds. We report both D3 polarities. Optimized thresholds are exploratory because they use all labels.
+
+The [video source list](data/video_sources.csv) links each of the 41 YouTube videos to its channel and clip IDs. Titles and channel details were retrieved from YouTube oEmbed on December 20, 2026. Use the clip IDs in the [manifest](data/manifest.csv) to find the exact start and end times in seconds.
 
 The [v4 results](results/v4_roi_results/) use the speaker assignments in [manifest.folds.csv](data/manifest.folds.csv). Five-fold runs automatically reuse this adjacent file to avoid changes in GroupKFold tie ordering across environments. The random forest draws uniform bootstrap samples and applies inverse-frequency class weights when fitting each tree. To replay the non-FFT fusion models without a GPU, use a separate output directory.
 
@@ -29,13 +31,13 @@ swe599 fuse --manifest data/manifest.csv --data-dir scratch --features-json resu
 swe599/
 ├── .github/workflows/ci.yml   # Automated linting (ruff) & unit tests (pytest)
 ├── docs/                      # SWE 573 SRS, Design & UML/Mermaid diagrams, User Scenarios, Mockups
-├── reports/                   # Work Plan, Progress Report (PDF + LaTeX), Final Report
-├── data/manifest.csv          # Identity-matched clip manifest (URLs, timestamps, ROI — no binaries)
-├── results/pilot_v2/          # Phase-1 pilot benchmark CSVs and figures
+├── reports/                   # Work Plan, Progress Report, Final Report (LaTeX + PDF), A0 Poster
+├── data/                      # manifest.csv, manifest.folds.csv, video_sources.csv (no binaries)
+├── results/v4_roi_results/    # Final verified 83-clip benchmark CSVs, folds, and 300 DPI figures
 ├── src/swe599_avatar/         # Modular Python package (ingestion, preprocessing, detectors, fusion, evaluation)
-├── app/                       # Interactive Gradio demo interface (FR-7)
+├── app/                       # 2-Tab interactive Gradio demo interface (FR-7)
 ├── notebooks/                 # Thin Google Colab GPU runner notebooks
-└── tests/                     # Fast CPU unit tests
+└── tests/                     # Fast CPU unit tests (38 tests)
 ```
 
 ## Colab + Google Drive + GitHub Workflow

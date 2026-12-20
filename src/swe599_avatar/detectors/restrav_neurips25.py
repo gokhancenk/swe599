@@ -1,7 +1,7 @@
-"""ReStraV: AI-Generated Video Detection via Perceptual Straightening (NeurIPS 2025).
+"""Face-crop adaptation of ReStraV using DINOv2 CLS tokens and mean turning angle.
 
 Reference:
-    Interno et al., "AI-Generated Video Detection via Perceptual Straightening",
+    Internò et al., "AI-Generated Video Detection via Perceptual Straightening",
     NeurIPS 2025 (GitHub: ChristianInterno/ReStraV).
 """
 
@@ -27,14 +27,14 @@ def _pad_or_slice(arr: np.ndarray, length: int) -> np.ndarray:
 
 
 def compute_restrav_features(embeddings: np.ndarray, eps: float = 1e-8) -> Dict[str, Any]:
-    """Compute ReStraV stepwise distances, turning angles (curvature), and 21-D descriptor.
+    """Compute ReStraV stepwise distances, turning angles and the project descriptor.
 
     Args:
         embeddings: Frame [CLS] representation trajectory of shape (T, D) with T >= 3.
         eps: Numerical stability constant for near-zero step norms.
 
     Returns:
-        Dictionary with turning angles in degrees, stepwise L2 distances, exact 21-D
+        Dictionary with turning angles in degrees, stepwise L2 distances, project-specific 21-D
         geometric descriptor (7 early distances + 6 early angles + 8 summary stats),
         and trajectory straightness ratio.
     """
@@ -55,7 +55,7 @@ def compute_restrav_features(embeddings: np.ndarray, eps: float = 1e-8) -> Dict[
         cos_sim[valid] = np.clip(dots / denom[valid], -1.0, 1.0)
     angles_deg = np.degrees(np.arccos(cos_sim))  # (T-2,) in [0, 180]
 
-    # Exact 21-D ReStraV descriptor: 7 early distances + 6 early angles + 8 summary stats
+    # The v4 face variant uses standard deviations. Upstream ReStraV uses variances.
     d_early = _pad_or_slice(dists, 7)
     a_early = _pad_or_slice(angles_deg, 6)
     summary = np.array(
@@ -89,7 +89,7 @@ def compute_restrav_features(embeddings: np.ndarray, eps: float = 1e-8) -> Dict[
 
 
 class ReStraVDetector(BaseDetector):
-    """NeurIPS 2025 ReStraV perceptual straightening detector over frozen DINOv2."""
+    """ReStraV-inspired mean angle of frozen DINOv2 CLS tokens on face crops."""
 
     name = "ReStraV_NeurIPS25"
     family = "2025_SOTA"
