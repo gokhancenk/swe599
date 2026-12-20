@@ -8,6 +8,12 @@ A modular, reproducible deepfake forensic evaluation and detection system focuse
 ## Benchmark
 The final manifest contains **83 clips (43 avatars and 40 real clips)** from 31 identity-matched speakers. All clips participate in the same evaluation. Each speaker belongs to one of five folds. We report both D3 polarities. Optimized thresholds are exploratory because they use all labels.
 
+The [v4 results](results/v4_roi_results/) use the speaker assignments in [manifest.folds.csv](data/manifest.folds.csv). Five-fold runs automatically reuse this adjacent file to avoid changes in GroupKFold tie ordering across environments. The random forest draws uniform bootstrap samples and applies inverse-frequency class weights when fitting each tree. To replay the non-FFT fusion models without a GPU, use a separate output directory.
+
+```bash
+swe599 fuse --manifest data/manifest.csv --data-dir scratch --features-json results/v4_roi_results/temporal_features.json --output-dir scratch/replay --classifier rf --no-fft
+```
+
 ## Evaluated Methods
 | Family | Method | Year / Venue | Core Forensic Signal |
 |---|---|---|---|

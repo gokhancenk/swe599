@@ -1,0 +1,84 @@
+clip_id,speaker_id,speaker_name,label,generator,roi_crop,start_sec,end_sec,youtube_url,phase,notes
+v01,S01,Ozan Sihay,fake,HeyGen Avatar V,full,0,15,https://www.youtube.com/shorts/Fgah52tmGaI,pilot_v2,clean
+v02,S01,Ozan Sihay,real,Authentic,full,0,11,https://www.youtube.com/shorts/AcB8-cR0srg,pilot_v2,clean
+v03,S02,Alper Cetin,fake,HeyGen Avatar V,full,0,22,https://www.youtube.com/shorts/_DrgbKnKtf8,pilot_v2,clean
+v04_a,S02,Alper Cetin,real,Authentic,full,0,12,https://www.youtube.com/shorts/H2y3dVaGKsg,pilot_v2,has_overlay_logo_subtitles
+v04_b,S02,Alper Cetin,real,Authentic,full,12,24,https://www.youtube.com/shorts/H2y3dVaGKsg,pilot_v2,has_overlay_logo_subtitles
+v05,S03,Bryan,fake,HeyGen Avatar V,full,1,9,https://www.youtube.com/shorts/Ifau8bx7tiA,pilot_v2,clean
+v06,S03,Bryan,real,Authentic,bottom,36,46,https://www.youtube.com/shorts/t4oj0nHn1jg,pilot_v2,clean
+v07,S04,Demo A,fake,HeyGen Avatar V,full,155,175,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v08,S04,Demo A,fake,VEED AI,full,444,462,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v09_a,S04,Demo A,real,Authentic,full,637,648,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v09_b,S04,Demo A,real,Authentic,full,648,660,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v10,S04,Demo A,fake,Synthesia,full,265,280,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v11,S04,Demo A,fake,Creatify Aurora 2,full,339,360,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v12,S04,Demo A,fake,Seedance 2.5,full,538,555,https://www.youtube.com/watch?v=lw3FyzZ-UNY,pilot_v2,clean
+v13,S05,Demo B,fake,Synthesia,full,0,6,https://www.youtube.com/watch?v=2jSseP6_DJI,pilot_v2,clean
+v14,S05,Demo B,real,Authentic,full,17,24,https://www.youtube.com/watch?v=2jSseP6_DJI,pilot_v2,clean
+v15,S06,Demo C,real,Authentic,left,14,20,https://www.youtube.com/watch?v=XQbhuYlYSsg,pilot_v2,clean
+v16,S06,Demo C,fake,VEED AI,right,14,20,https://www.youtube.com/watch?v=XQbhuYlYSsg,pilot_v2,clean
+v17,S07,Dan Krieft,real,Authentic,full,63,70,https://www.youtube.com/watch?v=xUdKBqP81k8,pilot_v2,clean
+v18,S07,Dan Krieft,fake,Higgsfield,full,48,54,https://www.youtube.com/watch?v=xUdKBqP81k8,pilot_v2,clean
+v19,S11,Dani Builds,fake,Higgsfield (Seedance 2.5),right,194,201,https://www.youtube.com/watch?v=XQbTvVkGdYc,v3_expanded,horizontal;twin;clean
+v20,S11,Dani Builds,fake,HeyGen Avatar V,right,215,219,https://www.youtube.com/watch?v=XQbTvVkGdYc,v3_expanded,horizontal;twin;clean
+v21,S11,Dani Builds,fake,HeyGen Avatar IV,right,225,231,https://www.youtube.com/watch?v=XQbTvVkGdYc,v3_expanded,horizontal;twin;clean
+v22,S11,Dani Builds,real,Authentic,full,364,370,https://www.youtube.com/watch?v=XQbTvVkGdYc,v3_expanded,horizontal;twin;clean
+v23,S08,HeyGen,real,Authentic,full,11,16,https://www.youtube.com/watch?v=Q1TURHsVFq8,v3_expanded,horizontal;twin;clean
+v29,S08,HeyGen,fake,HeyGen,full,398,408,https://www.youtube.com/watch?v=Q1TURHsVFq8,v3_expanded,horizontal;twin;clean
+v30,S08,HeyGen,fake,Synthesia,full,432,445,https://www.youtube.com/watch?v=Q1TURHsVFq8,v3_expanded,horizontal;twin;clean
+v31,S08,HeyGen,fake,Higgsfield,full,477,490,https://www.youtube.com/watch?v=Q1TURHsVFq8,v3_expanded,horizontal;twin;clean
+v33,S08,HeyGen,fake,VEED AI,full,556,565,https://www.youtube.com/watch?v=Q1TURHsVFq8,v3_expanded,horizontal;twin;clean
+v34,S16,AI Master,fake,HeyGen Avatar V,left,120,127,https://www.youtube.com/watch?v=ym9HhUlFiog,v3_expanded,horizontal;twin;clean
+v35,S16,AI Master,real,Authentic,full,17,20,https://www.youtube.com/watch?v=ym9HhUlFiog,v3_expanded,horizontal;twin;clean
+v36,S17,Julia McCoy,fake,HeyGen Avatar VI,full,95,104,https://www.youtube.com/watch?v=b3tuHpMYK-8,v3_expanded,horizontal;twin;clean
+v37,S17,Julia McCoy,fake,HeyGen Avatar V,full,112,122,https://www.youtube.com/watch?v=b3tuHpMYK-8,v3_expanded,horizontal;twin;clean
+v38,S17,Julia McCoy,real,Authentic,left,343,350,https://www.youtube.com/watch?v=b3tuHpMYK-8,v3_expanded,horizontal;twin;clean
+v39,S19,Jack Vs. AI,fake,HeyGen Avatar V,left,840,850,https://www.youtube.com/watch?v=9_1tIRHfomQ,v3_expanded,horizontal;twin;clean
+v40,S19,Jack Vs. AI,real,Authentic,full,978,985,https://www.youtube.com/watch?v=9_1tIRHfomQ,v3_expanded,horizontal;twin;clean
+v41,S20,Sebastien Jefferies,real,Authentic,full,62,69,https://www.youtube.com/watch?v=yNFz9d_wbyk,v3_expanded,horizontal;twin;clean
+v42,S20,Sebastien Jefferies,fake,HeyGen Avatar V,full,669,678,https://www.youtube.com/watch?v=yNFz9d_wbyk,v3_expanded,horizontal;twin;clean
+v43,S20,Sebastien Jefferies,fake,HeyGen Avatar VI,full,680,689,https://www.youtube.com/watch?v=yNFz9d_wbyk,v3_expanded,horizontal;twin;clean
+v44,S24,DIGITAL INCOME PROJECT,fake,Seedance 2.5,full,40,47,https://www.youtube.com/watch?v=D4yCRFE4SuI,v3_expanded,horizontal;twin;subtitles
+v45,S24,DIGITAL INCOME PROJECT,real,Authentic,full,608,613,https://www.youtube.com/watch?v=D4yCRFE4SuI,v3_expanded,horizontal;twin;subtitles
+v46,S25,Curious Refuge,fake,HeyGen Avatar IV,box:0:0:0.75:1,447,460,https://www.youtube.com/watch?v=MPRxP9xSqtI,v3_expanded,horizontal;twin;fake face on center; right below corner has real so cut out real
+v47,S25,Curious Refuge,real,Authentic,full,617,623,https://www.youtube.com/watch?v=MPRxP9xSqtI,v3_expanded,horizontal;twin;clean
+v48,S26,Future Made Simple,real,Authentic,full,12,25,https://www.youtube.com/watch?v=jjhoEJPo5Dc,v3_expanded,horizontal;twin;clean
+v49,S26,Future Made Simple,fake,HeyGen Avatar VI,right,281,295,https://www.youtube.com/watch?v=jjhoEJPo5Dc,v3_expanded,horizontal;twin;clean
+v50,S29,Peak Frames,fake,HeyGen,full,1,22,https://www.youtube.com/watch?v=kwRMCn5x4do,v3_expanded,horizontal;twin;clean
+v51,S29,Peak Frames,real,Authentic,full,25,33,https://www.youtube.com/watch?v=kwRMCn5x4do,v3_expanded,horizontal;twin;clean
+v52,S30,Ulviye Suna AI Academy,fake,HeyGen Avatar IV,box:0.22:0:1:1,424,431,https://www.youtube.com/watch?v=IxnmldJA_l8,v3_expanded,horizontal;twin;ai twin on center; left below corner has real one so cut her out
+v53,S30,Ulviye Suna AI Academy,real,Authentic,full,571,582,https://www.youtube.com/watch?v=IxnmldJA_l8,v3_expanded,horizontal;twin;clean
+v54,S31,Nicky Saunders,fake,HeyGen Avatar VI,full,293,310,https://www.youtube.com/watch?v=1synIZL4aAk,v3_expanded,horizontal;twin;clean
+v55,S31,Nicky Saunders,real,Authentic,full,658,667,https://www.youtube.com/watch?v=1synIZL4aAk,v3_expanded,horizontal;twin;clean
+v56,S32,Sebastian Bässler | KI & Claude,real,Authentic,right,81,87,https://www.youtube.com/watch?v=v-XcjosqbWw,v3_expanded,horizontal;twin;clean
+v57,S32,Sebastian Bässler | KI & Claude,fake,HeyGen Avatar VI,full,1,13,https://www.youtube.com/watch?v=v-XcjosqbWw,v3_expanded,horizontal;twin;subtitles
+v58,S34,Arindam Majumder,fake,HeyGen Avatar IV,full,506,510,https://www.youtube.com/watch?v=4tZIShaGYzk,v3_expanded,horizontal;twin;clean
+v59,S34,Arindam Majumder,real,Authentic,full,5,14,https://www.youtube.com/watch?v=4tZIShaGYzk,v3_expanded,horizontal;twin;subtitles
+v60,S37,Kimberly Goh,real,Authentic,full,258,263,https://www.youtube.com/watch?v=1BEx11Ba-no,v3_expanded,horizontal;twin;clean
+v61,S37,Kimberly Goh,fake,HeyGen Avatar V,full,129,135,https://www.youtube.com/watch?v=1BEx11Ba-no,v3_expanded,horizontal;twin;subtitles
+v62,S37,Kimberly Goh,fake,HeyGen Avatar V,full,236,242,https://www.youtube.com/watch?v=1BEx11Ba-no,v3_expanded,horizontal;twin;clean
+v63,S39,Joseph Martin,real,Authentic,full,18,26,https://www.youtube.com/watch?v=d8mXqoZRLs0,v3_expanded,horizontal;twin;clean
+v64,S39,Joseph Martin,fake,HeyGen Avatar VI,full,200,209,https://www.youtube.com/watch?v=d8mXqoZRLs0,v3_expanded,horizontal;twin;clean
+v65,S40,Özgür W,fake,HeyGen Avatar IV,full,8,20,https://www.youtube.com/watch?v=wZ76cFqZG2o,v3_expanded,horizontal;twin;clean
+v66,S40,Özgür W,real,Authentic,full,23,36,https://www.youtube.com/watch?v=wZ76cFqZG2o,v3_expanded,horizontal;twin;clean
+v67,S44,Alan Daitch,fake,HeyGen Avatar IV,box:0:0:0.75:1,901,909,https://www.youtube.com/watch?v=nRFEhPhy5XA,v3_expanded,horizontal;twin;ai twin on center; right side has rreal so cut him out
+v68,S44,Alan Daitch,real,Authentic,full,52,64,https://www.youtube.com/watch?v=nRFEhPhy5XA,v3_expanded,horizontal;twin;clean
+v69,S46,AI UGC Videos,real,Authentic,full,22,28,https://www.youtube.com/watch?v=WRbrIkIfvqQ,v3_expanded,horizontal;twin;clean
+v70,S46,AI UGC Videos,fake,Tagshop.ai,full,46,52,https://www.youtube.com/watch?v=WRbrIkIfvqQ,v3_expanded,horizontal;twin;clean
+v71,S55,Tristina Lee,fake,Captions.ai,full,47,58,https://www.youtube.com/watch?v=jPUY8rpJIZk,v3_expanded,horizontal;twin;subtitles
+v72,S55,Tristina Lee,real,Authentic,full,90,97,https://www.youtube.com/watch?v=jPUY8rpJIZk,v3_expanded,horizontal;twin;clean
+v73,S76,ÖZEKAN ÖZKAN,fake,HeyGen Avatar V,box:0:0:0.74:1,296,301,https://www.youtube.com/watch?v=iG4BK-0ZQBg,v3_expanded,horizontal;twin;ai twin on center; right below corner has real one so cut him out
+v74,S76,ÖZEKAN ÖZKAN,real,Authentic,box:0:0:0.74:1,179,190,https://www.youtube.com/watch?v=iG4BK-0ZQBg,v3_expanded,horizontal;twin;real one is on center; there is another one at right below; cut it out
+v75,S77,Inside Your Hustle,fake,HeyGen Avatar V,box:0.30:0:0.75:0.80,331.2,337,https://www.youtube.com/watch?v=550OjH0p1AQ,v3_expanded,horizontal;twin;subtitles; ai twin on center; real one one left below corner cut her out
+v76,S77,Inside Your Hustle,real,Authentic,full,607,620,https://www.youtube.com/watch?v=550OjH0p1AQ,v3_expanded,horizontal;twin;clean
+v77,S78,Lennox Saint,fake,HeyGen Avatar VI,full,29,35,https://www.youtube.com/watch?v=fgvnz_XgOnA,v3_expanded,horizontal;twin;watermark
+v78,S78,Lennox Saint,real,Authentic,full,190,197,https://www.youtube.com/watch?v=fgvnz_XgOnA,v3_expanded,horizontal;twin;clean
+v79,S79,The Branded Agency,fake,Synthesia,full,0,5,https://www.youtube.com/watch?v=-PW0rNPt13M,v3_expanded,horizontal;twin;clean
+v80,S79,The Branded Agency,real,Authentic,full,6,14,https://www.youtube.com/watch?v=-PW0rNPt13M,v3_expanded,horizontal;twin;clean
+v81,S11,Dani Builds,real,Authentic,full,56,63,https://www.youtube.com/watch?v=tvYKr6z8BSM,v3_expanded,horizontal;twin;clean
+v82,S20,Sebastien Jefferies,real,Authentic,full,203,208,https://www.youtube.com/watch?v=rE3FJkE88Mo,v3_expanded,horizontal;twin;clean
+v83,S37,Kimberly Goh,real,Authentic,full,166,174,https://www.youtube.com/watch?v=uRaNAgsI-1Y,v3_expanded,horizontal;twin;clean
+v84,S01,Ozan Sihay,real,Authentic,full,6,12,https://www.youtube.com/watch?v=jkI7IokkVNY,v3_expanded,horizontal;twin;clean
+v85,S19,Jack Vs. AI,real,Authentic,full,359,364,https://www.youtube.com/watch?v=g6QrHGsIwMo,v3_expanded,horizontal;twin;clean
+v86,S26,Future Made Simple,real,Authentic,full,45,53,https://www.youtube.com/watch?v=m_ub4SdmQMQ,v3_expanded,horizontal;twin;clean
+v87,S30,Ulviye Suna AI Academy,real,Authentic,full,0,8,https://www.youtube.com/watch?v=dR2FOMWRhzI,v3_expanded,horizontal;twin;clean
