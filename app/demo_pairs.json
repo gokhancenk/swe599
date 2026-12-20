@@ -1,0 +1,14 @@
+[
+  {"speaker_id": "S04", "speaker_name": "Demo A", "real_clip": "v09_a", "fake_clip": "v07"},
+  {"speaker_id": "S05", "speaker_name": "Demo B", "real_clip": "v14", "fake_clip": "v13"},
+  {"speaker_id": "S06", "speaker_name": "Demo C", "real_clip": "v15", "fake_clip": "v16"},
+  {"speaker_id": "S07", "speaker_name": "Dan Krieft", "real_clip": "v17", "fake_clip": "v18"},
+  {"speaker_id": "S08", "speaker_name": "HeyGen Host", "real_clip": "v23", "fake_clip": "v33"},
+  {"speaker_id": "S11", "speaker_name": "Dani Builds", "real_clip": "v81", "fake_clip": "v21"},
+  {"speaker_id": "S17", "speaker_name": "Julia McCoy", "real_clip": "v38", "fake_clip": "v36"},
+  {"speaker_id": "S19", "speaker_name": "Jack Vs. AI", "real_clip": "v85", "fake_clip": "v39"},
+  {"speaker_id": "S26", "speaker_name": "Future Made Simple", "real_clip": "v86", "fake_clip": "v49"},
+  {"speaker_id": "S40", "speaker_name": "Ozgur W", "real_clip": "v66", "fake_clip": "v65"},
+  {"speaker_id": "S79", "speaker_name": "The Branded Agency", "real_clip": "v80", "fake_clip": "v79"},
+  {"speaker_id": "S01", "speaker_name": "Ozan Sihay", "real_clip": "v02", "fake_clip": "v01"}
+]
