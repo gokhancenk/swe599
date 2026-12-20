@@ -24,7 +24,7 @@ jobs:
           pip install -e ".[dev]"
 
       - name: Lint with ruff
-        run: ruff check src tests
+        run: ruff check src tests app
 
       - name: Run CPU unit tests
         run: pytest -q
